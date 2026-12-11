@@ -109,3 +109,38 @@ binds are any good.
 | `output/Quantum-Bound-Attestation.pdf` | The book, covers included |
 | `figures/cover_front.pdf` | The front cover, 6 × 9 in |
 | `figures/cover_back.pdf` | The back cover, 6 × 9 in |
+
+## Deposit
+
+The DOI above, `10.5281/zenodo.25076617`, is the one reserved for this title
+and the one printed in the book, on both covers and in the source files. As of
+the build date it is **reserved and not yet published**: a request to
+`https://doi.org/10.5281/zenodo.25076617` returns 404, and the Zenodo
+records API returns `"The persistent identifier is not registered"`.
+
+Publishing it is the owner's action, because only the account that holds the
+reservation can activate it. Two routes, and they are not equivalent.
+
+### Route A — publish the reserved DOI (recommended)
+
+1. Sign in to Zenodo and open the reserved record for
+   `10.5281/zenodo.25076617`.
+2. Upload the three files listed above.
+3. Keep the title, description, creators, keywords and related identifiers
+   exactly as they are written in this file.
+4. Publish.
+
+The DOI in the book then resolves to the deposit, and nothing in the book has
+to change.
+
+### Route B — the Zenodo GitHub integration
+
+Enabling the GitHub integration in a Zenodo account creates a **new deposit
+with a new DOI** for the repository; it does not attach the repository to the
+reserved DOI. If that route is used, the minted DOI will not be the one
+printed in the book, and the book must be rebuilt with the new value in
+`source/identity.tex` (`\bookDOI`), then the covers rebuilt with
+`sh build/make_covers.sh`, and the repository re-tagged.
+
+Route A is the one that keeps the DOI the book already states in seven
+places.
