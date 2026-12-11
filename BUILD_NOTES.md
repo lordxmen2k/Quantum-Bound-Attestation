@@ -60,6 +60,22 @@ removed.
 `build/bisect.sh` compiles each chapter on its own and reports the ones that
 fail, which is how a malformed table in one chapter is found among forty.
 
+## The scripts in build/
+
+| Script | What it does |
+|---|---|
+| `make_figures.py` | Every figure, computed. Writes `figures/fig_*.pdf`. |
+| `make_cover_art.py` | The two cover plates, at 300 DPI, with the legibility scrim baked in. |
+| `make_covers.sh` | The plates, with the cover typography set over them in LaTeX. |
+| `make_ledger.py` | The consolidated source ledger, from the three per-domain ledgers. |
+| `add_index.py` | Inserts the `\idx{}` marks. Idempotent; it never hand-places an index entry. |
+| `check_escapes.py` | Finds underscores that should be escaped. |
+| `check_braces.py` | Finds unbalanced braces. |
+| `check_tables.py` | Checks the column specification of every table against its column count. |
+| `fix_inline_math.py` | Wraps single-letter variables used outside math mode. |
+| `bisect.sh` | Compiles each chapter on its own and reports the ones that fail. |
+| `verify.py` | The gate. Runs the checklist below against the finished PDF and exits non-zero if any row fails. |
+
 ## Verification
 
 The checklist applied to the finished PDF, not to the build log:
@@ -73,7 +89,7 @@ The checklist applied to the finished PDF, not to the build log:
 | Fonts embedded | `pdffonts main.pdf` |
 | Trim size | `pdfinfo main.pdf` |
 | Blank pages | render and look |
-| Outline against contents | `pdfinfo` and the contents pages |
+| Outline against contents | the PDF bookmarks against `main.toc`, in `build/verify.py` |
 | Stray control sequences in the text | `pdftotext main.pdf - \\| grep -E 'idx\{|begin\{|PLACEHOLDER|TODO'` |
 
 Grep for `Warning` alone, not `LaTeX Warning`: `Package enumitem Warning`
@@ -82,6 +98,16 @@ and `Package microtype Warning` do not match the narrower pattern.
 `grep -c "Missing character" main.log` is the authoritative glyph check. A
 command can be redefined correctly and still box, because font fallback
 reinstates it.
+
+`build/verify.py` is the gate that `build.sh` does not run. Run it after
+every build:
+
+```sh
+python3 build/verify.py
+```
+
+It exits non-zero if any of the eleven checks fails, and it prints the detail
+of every row it ran.
 
 The reference implementation is checked separately, by `code/tests/`: the
 conformance suite against the known-answer vectors, the acceptance suite

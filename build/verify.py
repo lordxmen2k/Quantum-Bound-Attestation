@@ -8,6 +8,7 @@ fails.
 
 Usage:  python3 build/verify.py
 """
+import json
 import pathlib
 import re
 import subprocess
@@ -114,25 +115,51 @@ except Exception as exc:
     check("no blank pages", False, str(exc)[:70])
 
 # ---- the outline must match the contents ------------------------------
+def outline_titles(node, acc):
+    """Collect every title in the PDF outline, at any depth."""
+    if isinstance(node, list):
+        for item in node:
+            outline_titles(item, acc)
+    elif isinstance(node, dict):
+        title = node.get("title")
+        if isinstance(title, str):
+            acc.append(title)
+        if node.get("kids"):
+            outline_titles(node["kids"], acc)
+    return acc
+
+
+def plain(text):
+    """Strip LaTeX markup so a typeset title can be compared to a bookmark."""
+    t = re.sub(r"\\(?:numberline|textbf|emph|textit|texttt|idx)\s*(\[[^\]]*\])?",
+               " ", text)
+    t = re.sub(r"\\[a-zA-Z@]+\*?(\[[^\]]*\])?", " ", t)
+    t = t.replace("{", "").replace("}", "").replace("~", " ")
+    t = re.sub(r"\s+", " ", t)
+    return t.strip()
+
+
 try:
     import subprocess as sp
     j = sp.run(["qpdf", "--json", str(PDF)], capture_output=True, text=True,
                timeout=600)
-    titles = re.findall(r'"Title":\s*"(.*?)"', j.stdout)
+    titles = outline_titles(json.loads(j.stdout).get("outlines", []), [])
+    norm_titles = [plain(t) for t in titles]
     toc = (SRC / "main.toc")
-    toc_lines = []
+    toc_titles = []
     if toc.exists():
         for l in toc.read_text(encoding="utf-8", errors="replace").splitlines():
-            m2 = re.match(r"\\contentsline \{chapter\}\{\\numberline \{([^}]*)\}",
+            m2 = re.match(r"\\contentsline \{chapter\}\{(.*)\}\{[^}]*\}\{",
                           l)
             if m2:
-                toc_lines.append(m2.group(1))
-    missing = [t for t in toc_lines
-               if not any(t.replace(chr(92), "") in x.replace(chr(92), "")
-                          for x in titles)]
+                body = m2.group(1)
+                body = re.sub(r"^\\numberline \{[^}]*\}", "", body)
+                toc_titles.append(plain(body))
+    missing = [t for t in toc_titles
+               if not any(t == x or (t and t in x) for x in norm_titles)]
     check("the PDF outline matches the contents", not missing,
           ("%d missing: %s" % (len(missing), missing[:3])) if missing
-          else "%d chapters" % len(toc_lines))
+          else "%d chapters, %d bookmarks" % (len(toc_titles), len(titles)))
 except Exception as exc:
     check("the PDF outline matches the contents", False, str(exc)[:70])
 

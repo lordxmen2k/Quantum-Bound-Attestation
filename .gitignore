@@ -18,3 +18,5 @@ source/_drv.*
 source/main.pdf
 source/cover_front.pdf
 source/cover_back.pdf
+code/tests/oracle/node_modules/
+code/tests/oracle/package-lock.json
