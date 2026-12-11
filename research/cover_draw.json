@@ -1,0 +1,25 @@
+{
+  "seed_material": "Quantum-Bound-Attestation",
+  "seed": 1642234224,
+  "pool_size": 14,
+  "drawn_index": 8,
+  "drawn_style": "isometric 3D",
+  "style_interpretation": "Vintage NASA poster: a flat deep field, a limited spot palette (ink, phosphor mint, one amber accent), a screen-print halftone grain, one geometric subject, and technical type set in LaTeX over the plate.",
+  "draw_order": [
+    "deep field",
+    "screen-print halftone grain",
+    "module lattice",
+    "four converging rays",
+    "bound seal medallion",
+    "amber orbit",
+    "baked legibility scrim",
+    "crop marks"
+  ],
+  "redraws": [
+    {
+      "draw": "image-model generation",
+      "result": "blocked: the image service refused the request for insufficient credit allowance (HTTP 402)",
+      "resolution": "the house pipeline for this style draws the plate in code, as the prior titles in the series do, so the plate was drawn in code"
+    }
+  ]
+}

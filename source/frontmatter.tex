@@ -1,0 +1,307 @@
+% =====================================================================
+%  Quantum-Bound Attestation
+%  Front matter: half-title, title page, copyright, public content
+%  notice, dedication, epigraph, contents, figures, tables, preface,
+%  how to use.
+% =====================================================================
+
+% ---- Half-title ---------------------------------------------------------
+\pagestyle{plain}
+\clearpage
+\thispagestyle{empty}
+\vspace*{1.15in}
+{\sffamily\fontsize{22}{26}\selectfont\color{txt}\bookTitle\par}
+\vspace{10pt}
+{\sffamily\fontsize{11}{14}\selectfont\color{txtdim}\bookSubtitle\par}
+\vfill
+{\sffamily\small\color{txtdim}\bookAuthor\par}
+\vspace{6pt}
+{\sffamily\small\color{txtdim}\bookImprint\par}
+\clearpage
+
+% ---- Title page ---------------------------------------------------------
+\clearpage
+\thispagestyle{empty}
+\vspace*{0.62in}
+{\sffamily\fontsize{26}{30}\selectfont\bfseries\color{txt}\bookTitle\par}
+\vspace{12pt}
+{\sffamily\fontsize{12}{16}\selectfont\color{accent}\bookSubtitle\par}
+\vspace{22pt}
+\noindent{\color{accent}\rule{\textwidth}{1.8pt}}\par
+\vspace{18pt}
+{\sffamily\large\color{txt}\bookAuthor\par}
+\vspace{6pt}
+{\sffamily\small\color{accent}On four hashes, and on why not one of them
+belongs in the key schedule\par}
+\vspace{8pt}
+{\sffamily\color{txtdim}\bookImprint, publisher\par}
+\vspace{4pt}
+{\sffamily\color{txtdim}\bookEdition\par}
+\vspace{18pt}
+{\sffamily\small\color{txtdim}
+Facts current as of \bookFactsDate.\par}
+\vfill
+\clearpage
+
+% ---- Copyright page -----------------------------------------------------
+\clearpage
+\thispagestyle{plain}
+\noindent{\sffamily\bfseries\color{txt}\bookTitle}\par
+\noindent{\sffamily\small\color{txtdim}\bookSubtitle}\par
+\vspace{14pt}
+\noindent\rule{\textwidth}{0.4pt}\par
+\vspace{14pt}
+\noindent{\color{txtdim}
+Copyright \textcopyright\ \bookCopyright\ \bookAuthor. All rights reserved.\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+\bookImprint, publisher.\par}
+\vspace{4pt}
+\noindent{\color{txtdim}
+Edition: \bookEdition.\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+Subject headings: Computer security; Cryptography; Post-quantum cryptography;
+Attestation; Authenticated encryption; Key derivation; Software provenance;
+Model provenance; Supply chain security; Data protection.\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+Licence. This work is published under the Apache License, Version 2.0. The complete
+licence text is available at apache.org/licenses/LICENSE-2.0 and is included in the
+source repository. The book may be copied, modified and redistributed, including
+for commercial purposes, provided that this notice and the attribution required by
+the licence are retained.\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+DOI: \bookDOI.\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+ISBN: 978-1-0000-0000-0 (placeholder; to be assigned on publication).\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+Source code. The sources of this book, the reference implementation it
+specifies, the build scripts, the research ledger, the primary documents and the
+scripts that compute every figure are published together at\par
+\vspace{2pt}
+\noindent{\footnotesize\texttt{\bookRepository}}\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+Attribution. The standards this book implements are NIST's: FIPS 203 for
+ML-KEM, FIPS 204 for ML-DSA, and FIPS 197-upd1 and SP 800-38D for AES and GCM. The
+interoperability formats are the IETF's and the in-toto project's: RFC 8785 for
+canonical JSON, RFC 9334 for the attestation architecture, RFC 9711 for entity
+attestation tokens, and the in-toto Statement v1 and the DSSE envelope for the
+export format. The lattice results it reports are the published results of the
+teams whose papers it cites. The reference implementation in Part~VII is the
+author's, and the independent implementation it is validated against is a
+separate audited library used as an oracle. This book reads that work,
+reproduces what it can reproduce, and reports what it establishes and what it
+does not.\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+Disclaimer. This book is about protocol design and engineering decisions. It is
+not legal advice, and it is not a compliance plan. The reference implementation
+is written for clarity and for auditability, and it is not a production
+cryptographic library: its post-quantum primitives are implemented in
+interpreted Python, it offers no constant-time guarantees, and it is not
+resistant to side-channel analysis.\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+Facts current as of \bookFactsDate. Statements that are likely to change --- the
+standards, the errata, the transition schedules, the migration deadlines and the
+published cryptanalytic results --- are date-stamped where they appear. Nothing
+in this book should be read as a statement about events after that date.\par}
+\vspace{8pt}
+\noindent{\color{accent}\rule{\textwidth}{0.4pt}}\par
+\vspace{8pt}
+\clearpage
+
+% ---- Public content notice ---------------------------------------------
+\clearpage
+\thispagestyle{empty}
+\begin{notice}{Public content notice}
+This book is about cryptography, about attestation, and about the decisions an
+organisation has to make about what it is willing to run. It is published in
+full, in public, and in the open.
+
+Every fact in it comes from a public source: a standard published by NIST or the
+IETF, a specification published by the in-toto project, a paper or a preprint
+with a public identifier, or the reference implementation published with this
+book. Nothing here is classified, restricted, or derived from any non-public
+material.
+
+The material it reports is defensive in character. Post-quantum standards are
+published precisely so that they can be examined, criticised and improved upon.
+The book's purpose is to help people specify a protocol that holds up, and to be
+honest about where it does not.
+
+Three things a reader should know before starting. First, the reference
+implementation in Part~VII is deliberately slow: its post-quantum primitives are
+written in interpreted Python so that every line of them can be read and checked
+against the standard, and the book says plainly that they must be replaced by a
+native implementation before they carry anything that matters. Second, the
+protocol this book specifies is incomplete in one way that matters, and
+Part~V says which way: it binds four things together, and it does not yet
+provide revocation, transparency, or per-component signatures. Third, the attack
+surface is analysed honestly. Sixteen findings from an adversarial review of the
+implementation are reproduced in full, including the three that were rated
+serious, and the corrections that closed them are given with the tests that
+close them.
+\end{notice}
+\clearpage
+
+% ---- Dedication ---------------------------------------------------------
+\clearpage
+\thispagestyle{empty}
+\vspace*{1.6in}
+{\sffamily\large\color{txtdim}
+For the engineer who asked whether hashing the hashes was enough,\par}
+\vspace{6pt}
+{\sffamily\large\color{txtdim}
+and was told no, and asked for the proof.\par}
+\clearpage
+
+% ---- Epigraph ------------------------------------------------------------
+\clearpage
+\thispagestyle{empty}
+\vspace*{1.25in}
+{\sffamily\itshape\fontsize{12}{17}\selectfont\color{txtdim}
+``ML-KEM is believed to be secure, even against adversaries who possess a
+quantum computer.''\par}
+\vspace{14pt}
+{\sffamily\small\color{txtdim}
+--- NIST, \emph{Module-Lattice-Based Key-Encapsulation Mechanism Standard},
+FIPS 203.\par}
+\vspace{30pt}
+{\sffamily\small\color{txtdim}
+Quantum resistance is a property of the public-key layer. The rest of this book
+is about the other three things: what you bind, how you bind it, and what an
+adversary can do to the binding.\par}
+\clearpage
+
+% ---- Contents -----------------------------------------------------------
+\clearpage
+\thispagestyle{plain}
+\tableofcontents
+\clearpage
+
+% ---- List of figures ----------------------------------------------------
+\clearpage
+\thispagestyle{plain}
+\listoffigures
+\clearpage
+
+% ---- List of tables -----------------------------------------------------
+\clearpage
+\thispagestyle{plain}
+\listoftables
+\clearpage
+
+% ---- Preface ------------------------------------------------------------
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\markboth{Preface}{Preface}
+
+The scheme this book specifies began as an error, and the error is worth stating
+before anything else, because the scheme is a good one and the error is the kind
+that good engineers make.
+
+The intention was this. A piece of software is signed. A model is signed. A
+transaction carries an origin. A payload is encrypted. These four things have to
+travel together, or a verifier who holds one of them has learned nothing about
+the others. So bind them: take the four hashes, combine them with a salt, and
+derive the key from the combination. The four digests are then inside the key,
+and nothing that changes one of them can change the ciphertext without also
+changing the key.
+
+The problem is that the four digests are public. Everyone can compute them. A
+salt that is published alongside the ciphertext adds nothing; a salt that is kept
+secret is a pre-shared key wearing a disguise, and the scheme has smuggled a
+symmetric secret past the entire reason for using a post-quantum key exchange.
+There is a second problem in the same place: the proposal had the hash of the
+ciphertext inside the key input, which is circular, because the ciphertext is
+what the key produces.
+
+\begin{quote}
+\textbf{The question this book answers.} Where do the four digests belong, if
+not in the key?
+
+\end{quote}
+
+The answer is that they belong in the associated data of an authenticated
+encryption scheme, and that this is not a workaround but the design. The
+associated data of an AEAD is authenticated but not encrypted: it is the context
+that the ciphertext is bound to. Put the four digests there and you get exactly
+what was wanted --- change any one of the four and the ciphertext no longer
+opens --- without pretending that public information is a secret.
+
+This book writes that answer down properly. It states the protocol in the terms of
+the standards it is built on: FIPS 203 for ML-KEM, FIPS 204 for ML-DSA, SP 800-38D
+for GCM, RFC 5869 for the key derivation, and RFC 8785 for the canonical encoding
+that decides what the four digests are digests \emph{of}. It states the security
+argument, which is short and is mostly about the separation of key material from
+context. It attacks the protocol, because a protocol nobody has attacked is a
+protocol nobody understands; Part~V reports sixteen findings from an adversarial
+review of the reference implementation, three of them serious, and the
+corrections that closed them.
+
+It then implements it, in a single file with no dependencies, and validates that
+implementation against a second, independent one --- a maintained library that
+implements the same two standards --- rather than against itself. A cryptographic
+implementation that is only checked against itself has been checked for
+self-consistency, which is a much weaker property than it sounds.
+
+Three things this book will not do, stated here so that a reader can hold it to
+them.
+
+\textbf{It will not call a hash a signature.} A hash commits to a string; a
+signature commits to a hash under a key that only one party holds. The difference
+is the whole of the security question, and
+Chapter~\ref{ch:hash-vs-signature} is about nothing else.
+
+\textbf{It will not call the reference implementation production-ready.} The
+post-quantum primitives in it are written in interpreted Python, so that they can
+be read against the standard line by line. They are slow, they make no
+constant-time claims, and Chapter~\ref{ch:pure-python} says exactly what to
+replace and with what.
+
+\textbf{It will not pretend the protocol is finished.} It binds four things. It
+does not revoke, it does not publish to a transparency log, and it does not sign
+each component separately so that one component can be re-issued without the
+others. Part~V sets out each of those, and Chapter~\ref{ch:not-covered} says what
+each would take.
+
+% ---- How to Use This Book ------------------------------------------------
+\chapter*{How to Use This Book}
+\addcontentsline{toc}{chapter}{How to Use This Book}
+\markboth{How to Use This Book}{How to Use This Book}
+
+\begin{description}[style=nextline,leftmargin=0pt,labelwidth=0pt,
+  labelsep=0pt,font=\sffamily\bfseries\small,itemsep=6pt]
+
+\item[\textbf{If you have ninety minutes.}]
+Chapter~\ref{ch:four-things} and Chapter~\ref{ch:entropy-failure}. The first is
+the problem; the second is the correction, and it is the reason the rest of the
+book is shaped the way it is.
+
+\item[\textbf{If you are writing the key schedule.}]
+Chapter~\ref{ch:key-derivation} and Chapter~\ref{ch:binding-aad}. The first is
+the derivation and its rationale; the second is the statement that justifies it.
+
+\item[\textbf{If you are implementing.}]
+Part~VII. The reference implementation is one file with no dependencies; the
+chapters walk its architecture, its key separation, its validation against an
+independent oracle, and its command line.
+
+\item[\textbf{If you are reviewing.}]
+Part~V. Sixteen findings, the three that were rated serious, and the corrections
+that closed them.
+
+\item[\textbf{If you need to interoperate.}]
+Part~VI. The in-toto Statement v1 export, the DSSE envelope, and where the
+protocol sits relative to SLSA provenance and to X.509.
+
+\item[\textbf{If you need the post-quantum background.}]
+Part~III. ML-KEM and ML-DSA from their parameters upward, with the equations the
+standards define and the security categories they claim.
+\end{description}

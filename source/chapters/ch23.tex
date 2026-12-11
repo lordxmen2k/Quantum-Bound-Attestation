@@ -1,0 +1,156 @@
+% =====================================================================
+%  Chapter 23
+% =====================================================================
+\chapter{Sealing}
+\label{ch:sealing}
+
+Sealing takes a plaintext and the four components and produces a bundle. This
+chapter walks the operation step by step, and explains the one ordering
+constraint that shapes it.
+
+\section{The steps}
+\label{sec:seal-steps}
+
+\begin{enumerate}[leftmargin=1.9em,label=\textcolor{accent}{\ttfamily S\arabic*.}]
+\item \textbf{Gather the components.} Read the software artefact and the model
+artefact, and compute the SHA-384 digest of each. The origin is supplied
+directly as a string.
+
+\item \textbf{Build the manifest header.} Assemble the members described in
+Chapter~\ref{ch:manifest}: the version, the algorithms, the signer identifier,
+the two subject entries, and the context, with a fresh 32-byte nonce and the
+issue and expiry times. At this stage the payload member holds an empty
+placeholder for the KEM ciphertext and a fresh 12-byte AEAD nonce.
+
+\item \textbf{Encapsulate.} Encapsulate to the verifier's ML-KEM-768 public
+key. This produces the 1088-byte KEM ciphertext and the 32-byte shared secret.
+The KEM ciphertext goes into the payload member.
+
+\item \textbf{Derive the encryption key.} Apply the derivation of
+Chapter~\ref{ch:key-derivation} to the shared secret and the context nonce.
+
+\item \textbf{Canonicalise the header.} Compute the canonical byte string of
+the manifest header as it stands. This is the associated data.
+
+\item \textbf{Encrypt.} Encrypt the plaintext under AES-256-GCM with the
+derived key, the AEAD nonce, and the canonical header bytes as the associated
+data. This produces the ciphertext and its 16-byte tag.
+
+\item \textbf{Record the ciphertext digest.} Compute the SHA-384 digest of the
+ciphertext and add it to the manifest as the \code{ciphertext\_digest} member.
+
+\item \textbf{Sign.} Compute the canonical byte string of the complete
+manifest, including the ciphertext digest, and sign it with ML-DSA-65.
+
+\item \textbf{Assemble the bundle.} Return the envelope: the protocol
+version, the manifest, the ciphertext, and the signature.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_seal_flow.pdf}
+\caption{The sealing operation. The associated data is fixed at step five, and
+the ciphertext digest is added afterwards at step seven, which is why the
+signature covers the digest and the associated data does not.}
+\label{fig:seal-flow}
+\end{figure}
+
+\section{The ordering constraint}
+\label{sec:ordering-constraint}
+
+Step five comes before step six, and step seven comes after step six. The
+reason is a genuine dependency, and it is worth stating exactly, because it
+determines which of the four components is bound by which mechanism.
+
+The associated data is an \emph{input} to the encryption. It cannot contain
+the digest of the ciphertext, because the ciphertext does not exist until the
+encryption has been performed, and the encryption cannot be performed until the
+associated data is fixed. Any protocol that tried to put the ciphertext digest
+into the associated data would be circular in exactly the way that the
+original proposal was circular in the key schedule --- and Chapter~\ref{ch:entropy-failure}
+showed what that leads to.
+
+There are three ways out of the circularity, and this protocol takes the
+third.
+
+The first is to bind the ciphertext to the context without a digest: make the
+associated data contain the other three components and authenticate the
+ciphertext only through the AEAD tag. This is what most AEAD-based protocols
+do. It works, and it leaves the payload bound to the context by the tag. It
+does not leave the payload bound to the \emph{signed} manifest, and it does
+not give a verifier a cheap, key-free way to check that the ciphertext it
+received is the one the signer meant.
+
+The second is to sign the ciphertext as well as the manifest, in two
+signatures, or to move the ciphertext into the manifest and sign the whole
+thing. This is also workable. It makes the signed object large, and it means
+the ciphertext is committed to before it is encrypted, which is awkward when
+the ciphertext is large.
+
+The third is the one this protocol takes: bind the other three components in
+the associated data, add the ciphertext's digest to the manifest afterwards,
+and let the signature cover it. The payload is then bound to the context twice
+over --- once by the AEAD tag, which ties the ciphertext to the header, and
+once by the signature, which ties the digest of the ciphertext to the signed
+manifest --- and the two bindings together are what a verifier checks.
+
+The cost is that the payload's binding to the signed manifest rests on the
+signature rather than on the tag, and it therefore has to be checked by an
+explicit comparison rather than by the AEAD's own verification. That is the
+fourth step of verification, and it is why the verifier compares the digest
+before it opens the ciphertext.
+
+\section{Why the digest is checked before the open}
+\label{sec:digest-before-open}
+
+The ciphertext digest check costs one SHA-384 over the ciphertext. It is not
+necessary for security --- the AEAD would detect any modification --- and the
+implementation would be correct without it.
+
+It is there for two reasons. The first is that it is a cheap, key-free check:
+a verifier that is being flooded with bundles can reject most of them without
+touching the KEM, and a KEM decapsulation is not cheap.
+
+The second is diagnostic. When a bundle fails, the verifier can say whether the
+ciphertext was modified or whether the key was wrong, and those are very
+different problems for whoever is operating the system. A protocol that returns
+one error for both makes the difference between an attack and a configuration
+mistake invisible.
+
+\section{What sealing does not do}
+\label{sec:seal-does-not}
+
+Sealing does not check that the software and the model belong together. That
+check belongs to the verifier, and it belongs to the verifier because the
+verifier is the party that holds the reference values. Sealing records what it
+was given, faithfully, under a signature; the comparison against policy is
+somebody else's job.
+
+This is worth being explicit about, because a sealing operation that checked
+its own inputs would be a different protocol with a different trust model ---
+one in which the attester is also the policy engine, and in which a compromised
+attester can make any bundle look acceptable.
+
+\begin{commonmyths}
+\item \textbf{The digest of the ciphertext should be in the associated data.}
+It cannot be, and trying is circular. It goes in the signed manifest, and the
+two mechanisms together bind the payload.
+\item \textbf{Sealing should verify that the software and the model match.}
+Sealing records; the verifier compares against its own reference values. An
+attester that checked its own inputs would be a policy engine, not an attester.
+\item \textbf{The signature should cover the ciphertext directly.} It does,
+indirectly, through the digest. The digest is the ciphertext's commitment, and
+the signature over the digest is a signature over the ciphertext.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item Sealing is nine steps, and the order is fixed: the associated data is
+computed before the ciphertext exists, and the ciphertext digest is added after
+it does.
+\item The payload is bound twice: to the header by the AEAD tag, and to the
+signed manifest by the digest.
+\item The ciphertext digest check is not required for security. It is a cheap
+rejection path and a diagnostic, and it is worth having.
+\item Sealing records what it was given. It does not decide whether what it
+was given is acceptable.
+\end{keytakeaways}

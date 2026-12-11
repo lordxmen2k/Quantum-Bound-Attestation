@@ -1,0 +1,149 @@
+% =====================================================================
+%  Chapter 22
+% =====================================================================
+\chapter{Key Derivation in QBAP}
+\label{ch:key-derivation}
+
+This chapter states the one equation that the whole protocol's confidentiality
+rests on, and then explains every part of it.
+
+\section{The derivation}
+\label{sec:derivation}
+
+The encryption key is derived from the KEM shared secret, salted by the
+context nonce, with a fixed label, to 32 bytes:
+
+\begin{seamnote}[The key derivation]
+$$K_{\enc} = \mathsf{HKDF}\text{-}\mathsf{SHA384}\Bigl(\mathrm{salt} = n,\;
+  \mathrm{ikm} = \mathrm{ss},\; \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\;
+  L = 32\Bigr)$$
+where $n$ is the 32-byte context nonce and $\mathrm{ss}$ is the 32-byte shared
+secret from ML-KEM-768.
+\end{seamnote}
+
+Four things are worth reading closely: what is in the input keying material,
+what is in the salt, what is in the info, and what the output length is.
+
+\section{The input keying material is the shared secret, and only the shared
+secret}
+\label{sec:ikm}
+
+The input keying material is $\mathrm{ss}$, the shared secret produced by
+ML-KEM-768. It is 32 bytes. It is the output of a key encapsulation mechanism
+whose security rests on the hardness of module learning with errors, and it is
+fresh for every encapsulation.
+
+Nothing else is in the input keying material. Not the software digest, not the
+model digest, not the origin, not the ciphertext, not the signer identifier,
+not the expiry. This is the correction of Chapter~\ref{ch:entropy-failure}, and
+it is expressed here as an absence: the list of what is \emph{not} in the key
+schedule is the specification.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_key_schedule.pdf}
+\caption{The key schedule. The shared secret and the nonce go in; the four
+component digests do not. They go into the associated data instead.}
+\label{fig:key-schedule}
+\end{figure}
+
+Under Theorem~\ref{thm:entropy} of that chapter, the secrecy of the key is
+bounded by the entropy of the shared secret, which is what a key establishment
+is for. Every other value in the bundle is public, and no public value can
+contribute to the key's secrecy without being a secret itself.
+
+\section{Why the nonce is the salt}
+\label{sec:salt}
+
+The salt is the context nonce. This is a choice with three consequences, and it
+is worth stating them separately because they pull in different directions.
+
+The first is that the derived key is unique to the bundle. Two bundles that
+share a shared secret --- which happens when one attester seals two payloads
+under the same KEM key, which is the normal case --- will derive different
+keys, because their nonces differ. This is the salt doing the job a salt is
+for: separating domains.
+
+The second is that the salt does not need to be secret, and does not need to
+contribute any entropy. It is in the salt position rather than the input
+keying material position precisely so that it is not load-bearing for
+confidentiality. A key derived from $\mathrm{ss}$ alone is already secure; the
+salt makes it also unique.
+
+The third is that the nonce's freshness requirement is now coupled to the key
+schedule. The nonce must never repeat under the same shared secret, because a
+repeated nonce with a repeated shared secret would repeat the derived key, and
+AES-256-GCM with a repeated key and nonce is the catastrophe of
+Chapter~\ref{ch:gcm}. In practice this is not a live risk, because the shared
+secret is fresh for every encapsulation and the nonce is 32 bytes of fresh
+randomness; the probability of a collision within one key is about
+$2^{-256}$. But the coupling is worth knowing about, and it is the reason the
+nonce is drawn from the cryptographic random source rather than from a clock.
+
+\section{Why the info label is there}
+\label{sec:info}
+
+The info string is the fixed label \code{QBAP-v1\textbar}enc}. Its job is
+domain separation: it ensures that the derived key is not the same as a key
+derived by any other use of the same shared secret and the same salt.
+
+The need for this is real and is easy to miss in a single-protocol
+implementation. If the same KEM secret were later used, say, to derive a
+key-wrap key for a different purpose, and if that derivation omitted the
+info label, the two keys would be the same value. The label makes the two
+derivations produce unrelated outputs from the same inputs, which is what
+allows the label to be relied on as a statement of intent.
+
+The label also carries the protocol version. If the derivation ever changes ---
+if the hash changes, or the output length changes, or the salt is bound
+differently --- the label changes with it, and the two derivations do not
+collide.
+
+\section{Why 32 bytes}
+\label{sec:output-length}
+
+AES-256 takes a 256-bit key, so 32 bytes is the only sensible length for
+AES-256-GCM. The output length of an HKDF expand step is bounded by 255 times
+the hash length, which for SHA-384 is 12240 bytes, so 32 is well inside the
+limit.
+
+It is worth noting what would happen if the AEAD were AES-128-GCM: the
+derivation would ask for 16 bytes, and the symmetric strength of the protocol
+would drop from NIST security category 5 to category 1, with no other change.
+The choice of AEAD is therefore a choice about the protocol's strength, not
+only about its speed, and the reference implementation pins it in the
+\code{algs} member for exactly that reason.
+
+\section{What the reference implementation does}
+\label{sec:impl-derivation}
+
+The implementation's derivation is four lines:
+
+\begin{codeblock}
+def _derive_enc_key(ss: bytes, nonce: bytes) -> bytes:
+    """HKDF-SHA384 over the KEM shared secret. The four component digests are
+    NOT key material - they are bound as AEAD associated data instead."""
+    hkdf_sha384 = _sup_hkdf_sha384
+    return hkdf_sha384(ss, nonce, ENC_INFO, 32)
+\end{codeblock}
+
+The function takes the shared secret and the nonce and nothing else. There is
+no parameter through which a component digest could be passed, which is a
+form of defence: the mistake this book exists to correct cannot be made in
+this function because there is nowhere to put the value.
+
+The HKDF itself is implemented in the same file, because the environment the
+reference implementation was written in had no dependable cryptographic
+library to import. Chapter~\ref{ch:oracle} describes how that implementation
+was checked against the platform's own, byte for byte.
+
+\begin{keytakeaways}
+\item The derivation takes two inputs, the shared secret and the nonce, and
+produces 32 bytes. The list of what is \emph{not} in it is the specification.
+\item The nonce is the salt, which makes the derived key unique per bundle
+without making it depend on anything secret beyond the shared secret.
+\item The info label is the domain separation between this use of the shared
+secret and any other, and it carries the protocol version.
+\item The derivation function has no parameter through which a component digest
+could be passed. The mistake cannot be made because there is nowhere to make it.
+\end{keytakeaways}

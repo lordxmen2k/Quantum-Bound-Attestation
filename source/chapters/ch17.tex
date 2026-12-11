@@ -1,0 +1,111 @@
+\chapter{Fiat-Shamir With Aborts}
+\label{ch:mldsa-abort}
+
+A signature scheme is a proof of knowledge made non-interactive. ML-DSA is the clearest example in this book of how that is done, and of what it costs. The cost is a loop: the signer may have to compute the same signature several times before it is safe to release. This chapter explains the loop, why it exists, what each of its four rejection conditions prevents, and why the number of times the loop went round must never leave the module.
+
+\section{From an interactive protocol to a signature}
+
+FIPS 204 Section 3.3 begins with an interactive protocol. A prover who knows the secret vectors $\mathbf{s}_1$ and $\mathbf{s}_2$ demonstrates knowledge of them to a verifier who knows the public matrix $\mathbf{A}$ and the vector $\mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2$. The protocol has three steps.
+
+\begin{enumerate}
+\item \textbf{Commitment.} The prover generates a short vector $\mathbf{y}$ and sends $\mathbf{w}_{\mathrm{Approx}} = \mathbf{A}\mathbf{y} + \mathbf{y}_2$, where $\mathbf{y}_2$ is a second short vector.
+\item \textbf{Challenge.} The verifier sends a short vector $\mathbf{c}$.
+\item \textbf{Response.} The prover returns $\mathbf{z} = \mathbf{y} + \mathbf{s}_1\mathbf{c}$, and the verifier checks that $\mathbf{z}$ has small coefficients and that $\mathbf{A}\mathbf{z} - \mathbf{t}\mathbf{c}$ is close to $\mathbf{w}_{\mathrm{Approx}}$.
+\end{enumerate}
+
+The verifier's challenge $\mathbf{c}$ is fresh randomness, and fresh randomness is what a signature cannot have. To close that gap, the Fiat-Shamir heuristic replaces that randomness with a hash of the commitment and the message. The verifier computes $\mathbf{c}$ itself, as a deterministic function of the transcript so far; the signer computes the commitment, hashes it with the message, and uses the hash as the challenge. ML-DSA instantiates this framework over polynomials in $\Rring$, with a challenge of exactly $\tau$ coefficients in $\{-1, 0, 1\}$.
+
+\section{Why the straightforward version leaks}
+
+FIPS 204 states the flaw in its own words: "As written, the above protocol has a security flaw: the response $\mathbf{z}$ will be biased in a direction related to the private value $\mathbf{s}_1$. Likewise $\mathbf{r} = \mathbf{w}_{\mathrm{Approx}} - \mathbf{A}\mathbf{z} + \mathbf{t}\mathbf{c} = \mathbf{y}_2 + \mathbf{s}_2\mathbf{c}$ is biased in a direction related to the private value $\mathbf{s}_2$."
+
+The mechanism is arithmetic. The response is $\mathbf{z} = \mathbf{y} + \mathbf{s}_1\mathbf{c}$, and the term $\mathbf{s}_1\mathbf{c}$ is a fixed function of the secret $\mathbf{s}_1$ and the challenge $\mathbf{c}$. It displaces the distribution of $\mathbf{z}$ in a direction that depends on the key, so $\mathbf{z}$ is a short vector shifted by something the key determines, not a uniform one. The same holds for $\mathbf{r} = \mathbf{y}_2 + \mathbf{s}_2\mathbf{c}$.
+
+Why a small bias matters is easy to miss. The security of a signature scheme is a property of the distribution of many signatures, not one. An adversary who obtains many signatures sees many samples of $\mathbf{z}$, and a distribution that is uniform apart from a secret-dependent displacement gives those samples a signal: a statistic of them correlates with $\mathbf{s}_1$. A bias too small to notice still shortens a lattice attack.
+
+\section{The correction: reject and try again}
+
+FIPS 204 continues: "However, this flaw can be corrected when converting the interactive protocol into a signature scheme. As with Schnorr signatures, the signer derives the challenge by a pseudorandom process from a hash of the commitment concatenated with the message. To correct the bias, the signer applies rejection sampling to $\mathbf{z}$; if coefficients of $\mathbf{z}$ fall outside of a specified range, the signing process is aborted, and the signer starts over from a new value of $\mathbf{y}$. Likewise, similar rejection sampling must also be applied to $\mathbf{r}$."
+
+The shape of the correction is worth stating plainly. The signer does not remove the bias by adjusting the arithmetic. It discards every attempt in which the response falls outside a window whose shape does not depend on the secret, and keeps only those indistinguishable from uniform. The cost is that the signer may have to try several times; the benefit is that what the adversary sees carries no secret-dependent displacement.
+
+This is the Fiat-Shamir With Aborts paradigm. FIPS 204 names it: "The rejection sampling loop follows the Fiat-Shamir With Aborts paradigm [10] and (aside from the rejection step) is similar in structure to Schnorr signatures [30] (e.g., EdDSA [31])." Reference [10] in FIPS 204 is Lyubashevsky's 2009 paper, "Fiat-Shamir with aborts: Applications to lattice and factoring-based signatures" (ASIACRYPT 2009). The word \emph{aborts} carries the construction: the signer may fail and start again, and the failure tells an observer nothing.
+
+\section{The contract of the loop}
+
+FIPS 204 Section 6.2 states the contract in a single sentence. The main part of the signing algorithm "consists of a rejection sampling loop in which each iteration of the loop either produces a valid signature or an invalid signature whose release would leak information about the private key."
+
+That sentence is the design rule for everything in Chapter~\ref{ch:mldsa}. An iteration produces either a valid signature, which the signer emits, or an invalid signature whose release would leak information about the private key, which the signer must not emit. The leak is not hypothetical: it is the biased response of Section 3.3, which would verify against a different challenge and disclose the very displacement the rejection step removes. The loop "is repeated until a valid signature is produced, which can then be encoded as a byte string and output".
+
+\section{The four rejection conditions}
+
+Algorithm 7 applies four rejection conditions, in two groups; the first two are the secrecy conditions:
+
+\begin{itemize}
+\item the response must satisfy $\norm{\mathbf{z}}_{\infty} < \gamma_1 - \beta$;
+\item the low-order remainder must satisfy $\norm{\mathbf{r}_0}_{\infty} < \gamma_2 - \beta$.
+\end{itemize}
+
+The second two concern the hint:
+
+\begin{itemize}
+\item the low-order part of the public key, scaled by the challenge, must satisfy $\norm{\mathrm{NTT}^{-1}(\widehat{\mathbf{c}} \circ \widehat{\mathbf{t}}_0)}_{\infty} < \gamma_2$;
+\item the hint must have at most $\omega$ nonzero coefficients.
+\end{itemize}
+
+What each prevents follows from where its quantity comes from.
+
+The response bound is the direct correction of the bias that Section 3.3 names. A response that is too large in any coefficient is one in which the displacement produced by $\mathbf{s}_1$ has carried $\mathbf{z}$ outside the window in which a uniform short vector and a displaced one are indistinguishable.
+
+The low-order remainder bound does the same for $\mathbf{s}_2$, since $\mathbf{r}_0$ is what is left of $\mathbf{w} - \mathbf{c}\mathbf{s}_2$ after the high-order part has been taken. It has a second purpose: $\gamma_2$ is the rounding range, so the condition keeps the remainder inside the interval in which the rounding is well defined. Rejection and rounding are two halves of one construction.
+
+The public-key low-order bound is not a secrecy condition at all. The quantity $\widehat{\mathbf{c}} \circ \widehat{\mathbf{t}}_0$ does not appear in the response; it appears in the hint, because MakeHint is called with $-\widehat{\mathbf{c}} \circ \widehat{\mathbf{t}}_0$ and $\mathbf{w} - \widehat{\mathbf{c}} \circ \widehat{\mathbf{s}}_2 + \widehat{\mathbf{c}} \circ \widehat{\mathbf{t}}_0$. The hint corrects the thirteen dropped bits of the public key, and that correction is well defined only while the term being corrected stays small. This condition protects the verifier: a mis-reconstructed commitment yields a commitment hash that does not match.
+
+The hint weight bound does two things at once. The hint is encoded in $\omega + k$ bytes, so a hint with more nonzero coefficients cannot be represented at all, and the rejection keeps every signature at the fixed length of Table~\ref{tab:mldsa-sizes}. And it records positions in a secret-dependent quantity, so bounding the weight bounds how much of it one signature can carry.
+
+\section{Fresh randomness in each attempt}
+
+Two values make one attempt different from the next.
+
+The first is the private random seed $\rho'' = \hash(K \,\|\, rnd \,\|\, \mu, 64)$. The value $K$ is the 32-byte private seed produced during key generation and stored in the private key. The value $rnd$ is 32 bytes of per-message randomness: a fresh value from a random bit generator in the default hedged variant, and 32 zero bytes in the deterministic variant. The value $\mu$ is the message representative. The concatenation binds all three: the seed is tied to the key through $K$, to the message through $\mu$, and to the occasion through $rnd$. Because $K$ is secret, so is $\rho''$, and the mask drawn from it is unknown to the adversary until the commitment that depends on it is fixed.
+
+The second is the counter $\kappa$. Algorithm 7 initialises $\kappa$ to zero, draws the mask with $\mathrm{ExpandMask}(\rho'', \kappa)$, and adds $\ell$ to it at the end of each iteration. Without the counter every iteration would draw the same mask, compute the same commitment and challenge, fail the same check, and loop for ever. With it, each attempt is an independent draw.
+
+Why the hedged variant is the default is a side-channel question. FIPS 204 states that the primary purpose of $rnd$ "is to facilitate countermeasures to side-channel attacks and fault attacks on deterministic signatures". A deterministic signature is a function of the key and the message alone, which makes it reproducible, and reproducibility lets a fault injected during one signing operation be replayed. This book's reference implementation calls the deterministic variant by default, with $rnd$ set to 32 zero bytes, and accepts an explicit $rnd$ for callers wanting the hedged behaviour.
+
+\section{The abort rate is a cost}
+
+The expected number of iterations is small, and it is a cost rather than a feature. FIPS 204 Table 1 gives the expected repetitions as 4.25, 5.1 and 3.85; the erratum of 31 July 2026 corrects them to 4.36, 5.14 and 3.91. Signing costs, on average, four to five passes through the loop.
+
+There is no setting that turns the rejection off, and there should not be. An implementation that released the first response it computed, without checking, would be the naive scheme that Section 3.3 describes as flawed. The rejection is not extra caution laid over a working signature; it is the signature.
+
+Because the stopping time is random, FIPS 204 Appendix C considers bounds. Implementations "should not bound the number of iterations in these loops or the amount of output that is extracted from the XOFs". An implementation that does bound them shall not use a limit lower than those in Table 3 of the appendix, and when the limit is exceeded it shall destroy the intermediate results and return "a constant that represents an error and no other output". The erratum of 31 July 2026 raises the minimum allowable number of iterations for ML-DSA.Sign\_internal from 814 to 821, the number $n$ for which the probability of needing more than $n$ repetitions is at most $2^{-256}$.
+
+\section{The count must not escape}
+
+Why must an implementation not reveal the number of iterations? Because the count is a function of the secret. The loop stops at the first attempt whose $\mathbf{z}$ and $\mathbf{r}_0$ pass the checks, and whether they pass depends on the displacements $\mathbf{c}\mathbf{s}_1$ and $\mathbf{c}\mathbf{s}_2$, which Section 3.3 identifies as the secret-dependent terms. The count is therefore a noisy observation of the private key. An adversary who learns the count for many signatures collects many samples of a statistic that depends on $\mathbf{s}_1$ and $\mathbf{s}_2$: the same kind of leak the rejection loop exists to remove, only smaller and much harder to exploit.
+
+FIPS 204 states the requirement in its coarse form. An implementation that bounds the loop must produce the same return value or exception for any execution in which the bound is exceeded, so that exceeding it reveals nothing about the key. This book's reference implementation takes the simpler route: its signing loop is unbounded, and it returns only the signature. No count is returned, logged, or encoded in the output, so the count leaves no trace in the artefact the verifier sees.
+
+Two caveats belong here. The count remains visible in the time the operation takes, a side-channel question rather than a question about the returned value; FIPS 204's requirement is on the output. And this book's reference implementation is written in interpreted Python so that it can be read against the standard line by line, not for deployment.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_mldsa_rejection_loop.pdf}
+\caption{The ML-DSA signing loop: each iteration draws a mask, computes a commitment and a challenge, and aborts if the response falls outside the bounds that keep the secret key hidden.}
+\label{fig:mldsa-rejection-loop}
+\end{figure}
+
+\begin{keytakeaways}
+\item The Fiat-Shamir heuristic replaces an interactive challenge with a hash of the commitment and the message. Applied naively to a lattice protocol it yields a response whose distribution is displaced by the secret key, a leak that averages out over many signatures.
+\item FIPS 204 Section 6.2 names the correction, the Fiat-Shamir With Aborts paradigm, and states the contract: each iteration produces either a valid signature or an invalid signature whose release would leak information about the private key.
+\item The four rejection conditions in Algorithm 7 are the response bound $\gamma_1 - \beta$, the low-order remainder bound $\gamma_2 - \beta$, the public-key low-order bound $\gamma_2$, and the hint weight $\omega$. The first two remove the secret-dependent bias, the third makes the hint correct, and the fourth keeps the signature at its fixed size.
+\item The private seed $\rho'' = \hash(K \,\|\, rnd \,\|\, \mu, 64)$ and the counter $\kappa$ are what make each attempt an independent draw.
+\item The expected number of iterations is 4.36, 5.14 and 3.91 after the erratum of 31 July 2026: a performance cost, not a security feature.
+\end{keytakeaways}
+
+\begin{commonmyths}
+\item \emph{Myth: the Fiat-Shamir heuristic makes any signature scheme secure.} It makes an interactive protocol non-interactive. Whether the signature is then secure depends on the response distribution, which in the lattice case is biased by the secret key unless corrected.
+\item \emph{Myth: the rejection loop is a precaution.} It is the correction. Without it the scheme has the flaw that FIPS 204 Section 3.3 describes in the protocol it starts from.
+\item \emph{Myth: it is harmless to report how many attempts a signature took.} The count is a function of the secret. FIPS 204 requires the same output whether or not a bound was exceeded, and this book's implementation returns only the signature.
+\end{commonmyths}

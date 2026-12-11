@@ -1,0 +1,222 @@
+% =====================================================================
+%  Chapter 20
+% =====================================================================
+\chapter{The Manifest}
+\label{ch:manifest}
+
+The manifest is the object that the signature covers and that the AEAD's
+associated data is computed from. This chapter goes through it field by field,
+and states for each field why it is there and what an attacker gains by
+changing it.
+
+\section{The envelope and the manifest}
+\label{sec:envelope-manifest}
+
+The bundle wraps the manifest in a small envelope:
+
+\begin{codeblock}
+{
+  "qbap_version": "QBAP-v1",
+  "manifest":     { ... },
+  "ciphertext":   "<base64>",
+  "signature":    "<base64>"
+}
+\end{codeblock}
+
+The envelope exists so that the protocol version can be stated outside the
+signed object as well as inside it. A verifier checks both, and a mismatch
+between them is a rejection. The reason to check both is that a future version
+of the protocol may change the shape of the bundle while leaving the manifest
+recognisable, and a verifier that only looked inside the manifest would have no
+way to tell which shape it was handed.
+
+\section{The version member}
+\label{sec:version-member}
+
+The manifest's \code{version} member is the string \code{QBAP-v1}. It is
+covered by the signature and by the associated data, so an attacker cannot
+change it without invalidating both. A verifier checks that it is the version
+it implements, and rejects anything else rather than attempting to interpret
+it. This is the algorithm-agility boundary, and it is deliberately a hard one:
+a bundle that says it is something else is not partially understood.
+
+\section{The algorithms member}
+\label{sec:algs-member}
+
+The \code{algs} member names four algorithms:
+
+\begin{codeblock}
+"algs": {
+  "hash": "SHA-384",
+  "sig":  "ML-DSA-65",
+  "kem":  "ML-KEM-768",
+  "aead": "AES-256-GCM"
+}
+\end{codeblock}
+
+Putting the algorithms inside the signed object is what makes them a claim
+rather than a hint. The reference implementation compares this member, as a
+whole and by equality, against the set it is configured to accept. It does not
+check that each algorithm is individually acceptable; it checks that the
+declared set is the expected set. A bundle that declares a different AEAD is
+rejected, and so is one that omits a member or adds one.
+
+This is stricter than it first appears, and deliberately so. The set of
+algorithms a deployment accepts is a property of the deployment, and the
+manifest is a statement about the bundle. If the verifier were willing to
+accept any member of a set of algorithms, then the manifest's declaration
+would be decorative: an attacker could change the declaration to one the
+verifier tolerates and the signature would still verify, because the signature
+is over the original manifest. Requiring exact equality means the declaration
+is either right or the bundle is rejected.
+
+\section{The subjects member}
+\label{sec:subjects-member}
+
+The \code{subjects} member holds one entry per artefact:
+
+\begin{codeblock}
+"subjects": {
+  "software": { "name": "inference-server", "digest": "sha384:..." },
+  "model":    { "name": "weights-7b",        "digest": "sha384:..." }
+}
+\end{codeblock}
+
+The subject digest is computed over the artefact's bytes. The name is
+descriptive and is not authenticated by anything except the signature that
+covers the whole manifest; it is there so that a human reading the bundle can
+tell which artefact is meant, and so that the in-toto export can produce a
+meaningful subject list.
+
+The two subjects are \emph{required} by default, and this is the second of
+the three serious findings of the adversarial review. In the first draft of the
+reference implementation, a subject that was absent was simply absent, and a
+verifier that asked only for the subjects it cared about would accept a bundle
+that had quietly dropped the others. A binding scheme in which a component can
+be omitted is not a binding scheme: an adversary who wishes to use a model that
+was never evaluated against a given build can achieve exactly that by removing
+the model from the manifest.
+
+The fix is that both sealing and verification refuse to proceed unless the
+required subjects are present. The requirement is a parameter rather than a
+constant, so a deployment that binds only the model can say so, but the default
+is that the four-way binding is the whole point and is not optional.
+
+\section{The context member}
+\label{sec:context-member}
+
+The \code{context} member holds four fields and may hold others:
+
+\begin{codeblock}
+"context": {
+  "origin":     "https://tenant.example/region-a",
+  "nonce":      "<base64, 32 bytes>",
+  "issued_at":  "2026-12-11T03:14:22Z",
+  "expires_at": "2026-12-11T04:14:22Z"
+}
+\end{codeblock}
+
+\emph{The origin} is the transaction origin: whatever the deployment means by
+it --- a tenant identifier, a host, a session, a device attestation. It is
+carried inside the signed manifest, so it cannot be changed without invalidating
+the signature, and inside the associated data, so it cannot be changed without
+invalidating the tag.
+
+\emph{The nonce} is 32 bytes of fresh randomness, generated with the operating
+system's cryptographic random source. It has three jobs. It is the salt of the
+key derivation, so that two bundles that share a key do not share an AEAD key.
+It is the identifier that the replay ledger records. And it is a source of
+uniqueness for the manifest as a whole, since two manifests that differ in
+their nonce are different manifests.
+
+\emph{The issue and expiry times} bound the window in which the bundle is
+valid. The reference implementation accepts a bundle whose issue time is up to
+five minutes in the future, to tolerate clock skew between the attester and
+the verifier, and rejects a bundle whose expiry has passed.
+
+A note on the times: they are strings in a fixed format, and the format is
+part of the canonical bytes, so the string is what is signed. A verifier parses
+the string and compares instants; it does not compare strings, and a string
+comparison would be wrong across two representations of the same instant.
+
+\emph{Extra context} may be added by a deployment, but the reference
+implementation rejects any attempt to set a reserved key --- the origin, the
+nonce, the issue time or the expiry --- through that mechanism. A caller that
+passes untrusted data must not be able to replace the origin or extend the
+expiry. This is the second finding of the review that was classified as
+serious.
+
+\section{The payload member}
+\label{sec:payload-member}
+
+The \code{payload} member holds the two ciphertexts of the bundle:
+
+\begin{codeblock}
+"payload": {
+  "kem_ciphertext": "<base64, 1088 bytes for ML-KEM-768>",
+  "aead_nonce":     "<base64, 12 bytes>"
+}
+\end{codeblock}
+
+The KEM ciphertext is the encapsulation of the verifier's public key under
+ML-KEM-768; it is what lets the verifier recover the shared secret. The AEAD
+nonce is the 96-bit nonce for AES-256-GCM. Both are covered by the associated
+data and therefore by the signature, which means an attacker cannot substitute
+a different KEM ciphertext or a different AEAD nonce without invalidating
+both.
+
+The AEAD nonce is 12 bytes of fresh randomness rather than a counter, and
+Chapter~\ref{ch:nonce-and-clock} explains why that choice is made and what it
+costs.
+
+\section{The ciphertext digest member}
+\label{sec:ciphertext-digest-member}
+
+The seventh member, \code{ciphertext\_digest}, holds the SHA-384 digest of
+the ciphertext. It is the one member that is added after the payload has been
+sealed, and its presence there is a consequence of an ordering constraint that
+Chapter~\ref{ch:sealing} explains in full. In short: the associated data must
+be fixed before the ciphertext is computed, and the ciphertext does not exist
+before the key does, so the digest of the ciphertext cannot be in the
+associated data.
+
+It is in the signature, and it is checked by the verifier before the ciphertext
+is opened. That is enough: the signature makes the digest authentic, and the
+comparison makes it true of the bytes that were actually received.
+
+\begin{table}[H]
+\centering
+\caption{The manifest members, and what each one is for.}
+\label{tab:manifest-members}
+\begin{tabularx}{\textwidth}{@{}P{1.45in} P{2.9in}@{}}
+\toprule
+Member & What it is for \\
+\midrule
+\code{version} & The protocol version, so that a bundle is never partially
+interpreted \\
+\code{algs} & The four algorithms, pinned by the signature and checked against
+the verifier's own configuration \\
+\code{signer\_id} & The key that signed the manifest, resolved through the
+trust anchor \\
+\code{subjects} & The software and model digests; both required by default \\
+\code{context} & The origin, the nonce, and the validity window \\
+\code{payload} & The KEM ciphertext and the AEAD nonce \\
+\code{ciphertext\_digest} & The digest of the ciphertext, added after sealing
+and covered by the signature \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{keytakeaways}
+\item Every manifest member is covered by the signature, and every member
+except the ciphertext digest is also covered by the AEAD's associated data.
+\item The algorithms are pinned by exact equality against the verifier's
+configuration, so that a bundle cannot talk a verifier into tolerating a
+weaker set.
+\item The software and model subjects are required, not optional. A binding
+scheme that permits omission is not a binding scheme.
+\item The origin, the nonce and the validity window are reserved: a caller
+cannot replace them through the extension mechanism.
+\item The ciphertext digest exists because of an ordering constraint, and it
+is covered by the signature instead of by the associated data.
+\end{keytakeaways}

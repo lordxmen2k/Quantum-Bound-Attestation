@@ -1,0 +1,218 @@
+% =====================================================================
+%  Chapter 5
+% =====================================================================
+\chapter{The Entropy Failure}
+\label{ch:entropy-failure}
+
+This chapter is the reason the book exists. It states the flaw in the scheme
+that was proposed, proves that the flaw is fatal rather than inconvenient, and
+examines the three repairs that are usually proposed and shows why each of them
+fails for the same underlying reason.
+
+\section{The scheme}
+\label{sec:the-scheme}
+
+Four components must be bound together. Let $S$, $M$, $O$ and $D$ be their
+digests, and let $s$ be a salt. The proposal was to derive the encryption key
+as
+$$K = \mathsf{KDF}\bigl(\mathrm{ss},\ \mathrm{salt}(S, M, O, D, s)\bigr),$$
+where $\mathrm{ss}$ is the shared secret from the key establishment, and then
+to encrypt the payload under $K$. The intuition is that changing any one of
+the four digests changes $K$, and so changes the ciphertext, and so the
+substitution fails.
+
+The intuition is correct about the mechanism and wrong about the security. The
+mechanism does work: a substitution produces a different key, and the ciphertext
+does not decrypt under it. What fails is the assumption that the key is secret.
+The four digests are not secret, and the salt does not make them secret.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_entropy_funnel.pdf}
+\caption{The entropy funnel. A key derived deterministically from public values
+carries no more entropy than those values, however many times they are hashed
+and whatever salt is mixed in.}
+\label{fig:entropy-funnel}
+\end{figure}
+
+\section{The bound}
+\label{sec:entropy-bound}
+
+Let $V$ denote any collection of values visible to the adversary, and let
+$K = f(V)$ for a deterministic function $f$. Then the adversary who knows $V$
+can compute $K$ exactly: evaluation of $f$ is public work.
+
+The information-theoretic statement is sharper and settles the intuition. The
+mutual information between the key and the public values is zero, because the
+key is a deterministic function of them:
+$$I(K; V) = H(K) - H(K \mid V) = H(K),$$
+and therefore $H(K \mid V) = 0$: given $V$, the key has no remaining
+uncertainty at all. Equivalently, if $K = f(V)$ then
+$$H(K) = H(f(V)) \leq H(V),$$
+with equality exactly when $f$ is injective on the support of $V$.
+
+\begin{theorem}[Deterministic derivation from public values]
+\label{thm:entropy}
+Let $K = f(V)$ with $f$ deterministic, and let $V$ be known to the adversary.
+Then the adversary computes $K$ with probability 1, with no computational
+assumption whatsoever and without any attack on $f$. If instead $f$ is
+randomised and $K = f(V, R)$ with $R$ uniform on $\{0,1\}^{n}$, then
+$$H(K) \leq H(R) = n,$$
+and the security of the scheme is bounded by the entropy of $R$ alone.
+\end{theorem}
+
+\begin{proof}
+If $f$ is deterministic, the adversary computes $f(V)$ by running $f$ on the
+values it holds. This is the definition of computability, and it requires no
+work beyond the computation itself.
+
+If $f$ is randomised, then $K$ is a function of $(V, R)$, so the chain rule
+gives
+$$H(V, R) = H(K) + H((V,R) \mid K) \geq H(K),$$
+and therefore $H(K) \leq H(V, R)$. When $R$ is independent and uniform on $n$
+bits and $V$ is known, $H(V,R) = H(R) = n$. Hence the key carries at most $n$
+bits of entropy no matter how $V$ is mixed in.
+\end{proof}
+
+The consequence for the proposed scheme is immediate. The values $S$, $M$ and
+$D$ are digests of artefacts that are published, distributed, or at minimum
+observable by the party the scheme defends against; $O$ is carried in a message
+the verifier receives. So $V$ is public, and the theorem applies with no
+entropy at all.
+
+\section{Three repairs, three failures}
+\label{sec:three-repairs}
+
+\subsection{The salt is public}
+
+If the salt $s$ is published, or stored beside the ciphertext, then $V$ remains
+public and the theorem applies unchanged. The derived key is a public function
+of public values. The ciphertext can be decrypted by anyone who has the four
+digests, which is anyone who has seen the bundle. The scheme provides
+integrity, in the sense that the tag still detects substitution; it provides no
+confidentiality whatsoever.
+
+\subsection{The salt is secret}
+
+Suppose instead that $s$ is kept secret and shared only between the attester
+and the verifier. Then the key is not derivable from public values, and the
+confidentiality of the ciphertext rests entirely on $s$.
+
+But consider what the scheme has become. There is now a symmetric secret that
+must be distributed to every verifier before any bundle can be opened. That
+secret is a pre-shared key. The protocol is now a symmetric-key protocol with a
+post-quantum key exchange bolted onto it in a place where the post-quantum part
+contributes nothing, because the attacker who wants the plaintext needs $s$ and
+does not need the shared secret at all. The attacker who wants to break the
+integrity needs the shared secret, because the ciphertext must decrypt, and gets
+$s$ from the same place.
+
+This is not a flaw in the repair. It is the honest description of what the
+repair is: the salt has become the key, and the key schedule has become a
+ceremony for deriving a key from a key. The scheme can be made to work this
+way, but it then requires a key distribution system for $s$, which is exactly
+the problem that ML-KEM was introduced to solve.
+
+\subsection{The ciphertext digest is included}
+
+The third repair is the one that was proposed in the specific form this book was
+asked to assess: include the digest of the ciphertext in the key input. So
+$$K = \mathsf{KDF}\bigl(\mathrm{ss},\ H(S \| M \| O \| H(C))\bigr)$$
+where $C$ is the ciphertext.
+
+This one is not merely insecure; it is not a construction at all. The ciphertext
+is produced by encrypting the plaintext under $K$, and $K$ is a function of
+$H(C)$. Any procedure that computes $K$ must therefore first compute $C$, and
+any procedure that computes $C$ must first compute $K$. The two are mutually
+dependent, and there is no order in which to compute either.
+
+One might hope that a fixed point exists: some $K$ and $C$ such that
+$K = f(H(C))$ and $C = \enc_K(m)$. Finding one is not a construction; it is a
+search over a space that an implementation cannot search, and a solution found
+by search would be a solution known to the searcher. Any implementation that
+resolved the circularity --- by trying candidate keys, by using a placeholder
+digest, by excluding the ciphertext from the input --- would be a different
+scheme from the one proposed, and each of those resolutions has its own
+failure. An implementation that used a placeholder would produce a key that
+does not match the one a verifier derives, and every bundle would fail
+verification. An implementation that used a candidate search would leak.
+
+\section{What the failure teaches}
+\label{sec:teaches}
+
+The three failures have a common structure, and the structure is the lesson.
+
+In each case, a value that is public has been placed in a position where
+secrecy is required. The theorem does not care what the position is; it says
+that anything computed deterministically from public values is public. The
+consequence generalises into a rule that this book applies throughout:
+
+\begin{seamnote}[The key-schedule rule]
+Every input to a key derivation must be a value whose secrecy is required and
+available. A test that catches almost every violation: \emph{if every input to
+the key derivation were published, would the key fall?} If the answer is yes,
+the derivation is broken, and adding a salt or an extra hash layer does not
+change the answer.
+\end{seamnote}
+
+The corollary is that the four digests must go somewhere else. They are
+required to be \emph{bound} to the ciphertext, which is a property about
+relation, not about secrecy. The primitive that provides exactly that relation
+is the authenticated encryption scheme's associated data: a field that is
+authenticated, but not encrypted, and which therefore is the correct home for
+public values that must be tied to a ciphertext.
+
+\section{Where the digests actually go}
+\label{sec:where-digests-go}
+
+The corrected scheme derives the key from the shared secret and from nothing
+else:
+$$K_{\enc} = \mathsf{HKDF}\Bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\
+  \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\ L = 32\Bigr),$$
+and places the four digests in the associated data:
+$$\AAD = \mathsf{CanonicalBytes}\bigl(\mathrm{manifest}(S, M, O, D, \ldots)\bigr).$$
+
+The key is now a function of the shared secret, which is fresh, random and
+secret, and of a nonce, which need not be secret, and of a fixed label that
+separates this use of the derivation from any other. The four digests are a
+function of the ciphertext's context and of nothing that is secret, and they
+are authenticated by the tag.
+
+Under Theorem~\ref{thm:entropy} the key's secrecy is now bounded by the
+entropy of the shared secret, which is what a key establishment is for. The
+binding of the four digests is now provided by the AEAD's forgery bound, which
+is what a tag is for. Each primitive is doing the job it is good at, and the
+two jobs are no longer confused.
+
+This is the correction. It is a relocation, not an addition: nothing is added
+to the scheme, and nothing is removed from it. The four digests are still
+bound to the ciphertext, and they are still bound to a signed manifest. They
+are simply no longer asked to be key material as well, which is the one thing
+they cannot be.
+
+\begin{commonmyths}
+\item \textbf{Combining the hashes with a salt protects the key.} A salt
+separates domains. If the inputs are public, the output is public. If the salt
+is secret, the salt is the key.
+\item \textbf{Hashing the ciphertext into the key makes the binding stronger.}
+It makes the construction circular, and a circular construction is not a
+construction.
+\item \textbf{The key needs to include the context to prevent substitution.}
+Substitution is prevented by the associated data, which is a different
+mechanism with a different job and no entropy requirement.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item A key derived deterministically from public values is public. The
+information-theoretic statement is $H(K) \leq H(V)$, and no attack on the
+derivation is required to see it.
+\item Making the salt secret does not repair the scheme. It converts the salt
+into a pre-shared key and makes the key exchange decorative.
+\item Including the ciphertext digest in the key input is circular, not merely
+weak: the ciphertext and the key depend on each other.
+\item The digests are required to be bound, not to be secret. Binding is a
+property about relation, and the associated data of an AEAD supplies it
+without an entropy requirement.
+\item The test to apply to any key schedule: if every input were published,
+would the key fall?
+\end{keytakeaways}

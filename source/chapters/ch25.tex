@@ -1,0 +1,158 @@
+% =====================================================================
+%  Chapter 25
+% =====================================================================
+\chapter{Why the Associated Data}
+\label{ch:binding-aad}
+
+This chapter states the binding property formally and proves it. It is the
+chapter the rest of the book exists to reach, and it is short, because the
+design is short.
+
+\section{What has to be bound}
+\label{sec:what-bound}
+
+Four components must travel together: the software digest $S$, the model
+digest $M$, the origin $O$, and the payload. In the protocol the payload is
+represented by the digest $D$ of the ciphertext.
+
+The requirement is not that each of them be authentic --- the signature
+already makes the manifest authentic, and therefore makes $S$, $M$ and $O$
+authentic as members of it. The requirement is \emph{conjunction}: that a
+verifier cannot accept a bundle in which one component has been exchanged for
+one that was valid in a different combination.
+
+There are three attacks this has to defeat, and they are different from one
+another.
+
+\emph{Substitution}: the adversary changes one component and keeps the rest.
+The signature catches it, because the manifest changed.
+
+\emph{Omission}: the adversary removes one component. The signature does not
+catch it, because the manifest that remains is perfectly well formed and
+genuinely signed. The fix is the requirement that the subjects be present.
+
+\emph{Substitution of the payload}: the adversary presents a different
+ciphertext, or the same ciphertext with a different manifest. The AEAD's
+associated data catches it, because the associated data is the manifest.
+
+\section{The two mechanisms, and what each covers}
+\label{sec:two-mechanisms}
+
+The protocol uses two mechanisms and they cover different things.
+
+The \emph{signature} covers the whole manifest, including the ciphertext
+digest. It is what makes the conjunction authentic: the signer vouches for
+these four digests together.
+
+The \emph{associated data} covers the manifest header --- the version, the
+algorithms, the signer identifier, the two subject entries, the context and
+the payload member --- which is everything except the ciphertext digest. It is
+what makes the ciphertext bound to that header: the AEAD will not open a
+ciphertext whose associated data does not match.
+
+The reason the two sets differ by exactly one member is the ordering
+constraint of Chapter~\ref{ch:sealing}: the ciphertext digest cannot be in
+the associated data, because the ciphertext is produced after the associated
+data is fixed.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_aad_binding.pdf}
+\caption{The two coverings. The signature covers the manifest, including the
+ciphertext digest. The associated data covers the manifest header, and the
+ciphertext is bound to it by the AEAD tag.}
+\label{fig:aad-binding}
+\end{figure}
+
+\section{The property}
+\label{sec:binding-property}
+
+\begin{theorem}[Four-way binding]
+\label{thm:four-way-binding-2}
+Let $\aead = (\enc, \dec)$ be a secure AEAD with associated data, let
+$K_{\enc}$ be derived from a key-establishment secret and a context nonce by
+the derivation of Chapter~\ref{ch:key-derivation}, and let the associated
+data be the canonical encoding of the manifest header. Suppose the verifier
+accepts a bundle only when the signature over the canonical manifest verifies,
+the required subjects are present, the ciphertext digest matches, and the AEAD
+opens the ciphertext under the associated data. Then, for any accepted bundle
+$B$ and any one of the four components $X \in \{S, M, O, D\}$ and any
+$X' \neq X$, the bundle $B[X \mapsto X']$ is rejected, except with
+probability bounded by the sum of the signature's unforgeability advantage and
+the AEAD's forgery advantage.
+\end{theorem}
+
+\begin{proof}
+Consider the four cases.
+
+\emph{$X = S$, $X = M$ or $X = O$.} The change alters the manifest header, so
+it alters the canonical associated data. The AEAD will not open the ciphertext
+under the new associated data unless the adversary forges a tag, which
+succeeds with probability at most $\Adv^{\forge}_{\aead}(t)$. If the
+adversary instead leaves the ciphertext alone and recomputes the associated
+data, the signature no longer verifies, since the signature covers the
+manifest and the manifest changed; that requires a forgery against ML-DSA-65.
+
+\emph{$X = D$, the ciphertext digest.} The change alters the manifest but not
+the header, so the associated data is unchanged and the AEAD opens the
+ciphertext as before. The signature check fails, because the signature covers
+the manifest including the digest. To make it pass, the adversary must forge a
+signature, or --- if the adversary replaces the ciphertext as well, so that the
+digest still matches --- must produce a ciphertext that opens under the
+unchanged associated data, which it can do, because it holds the key. In that
+case the bundle is not a substitution at all: the ciphertext is different but
+the manifest is internally consistent, and the verifier's step nine catches it
+because the digest of the received ciphertext no longer matches the recorded
+one.
+
+\emph{omission.} If the adversary removes the software or the model entry, the
+subjects check fails before any cryptography is attempted.
+
+In each case the success probability is bounded by an advantage that is
+negligible in the security parameter, and by nothing else. The key point is
+that no step in the argument uses the secrecy of $S$, $M$, $O$ or $D$: the
+bound holds against an adversary who knows all four digests exactly.
+\end{proof}
+
+\section{Why the proof says nothing about the key}
+\label{sec:proof-key}
+
+The proof never used the fact that $K_{\enc}$ is derived from a shared secret,
+beyond the trivial observation that the adversary does not hold it. The binding
+property is a statement about the AEAD's integrity, not about the
+confidentiality of the key.
+
+That is the point, and it is the difference between this protocol and the
+proposal it replaces. The original scheme's binding also followed from a
+mechanism --- a change in the digests changes the key --- but that mechanism
+only works if the key is secret, and the key cannot be secret if it is derived
+from public values. So the original scheme's binding was conditional on a
+property it could not have.
+
+Here the binding is unconditional. It holds because of the AEAD's forgery
+bound, and the AEAD's forgery bound holds because the key is secret, and the
+key is secret because it comes from ML-KEM and from nothing else. The two
+properties that the original scheme conflated --- binding and confidentiality
+--- are now supplied by two different mechanisms, each doing the job it is
+suited to.
+
+\begin{seamnote}[The shape of the argument]
+Three things could break the binding: a forgery of the signature, a forgery of
+the AEAD tag, or an omission that the verifier fails to notice. The first two
+are computational and are bounded by the respective unforgeability bounds. The
+third is not computational at all, and it is closed by a check that costs
+nothing --- a presence test on two dictionary entries.
+\end{seamnote}
+
+\begin{keytakeaways}
+\item Substitution is caught by the signature, omission by a presence check,
+and payload substitution by the AEAD's associated data.
+\item The signature covers the manifest including the ciphertext digest; the
+associated data covers the manifest header. They differ by one member because
+of the ordering constraint.
+\item The binding property holds against an adversary who knows all four
+digests exactly. It uses no secrecy about them.
+\item The original scheme's binding was conditional on a key that could not be
+secret. This one is unconditional, because binding and confidentiality are
+supplied by different mechanisms.
+\end{keytakeaways}

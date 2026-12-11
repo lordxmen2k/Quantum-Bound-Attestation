@@ -1,0 +1,251 @@
+% =====================================================================
+%  Chapter 34
+% =====================================================================
+\chapter{Key Discovery: X.509 and the Post-Quantum Identifiers}
+\label{ch:x509}
+
+A bundle carries a signature, and a signature is worthless to a verifier that
+cannot find the public key to check it against. Finding that key is a
+discovery problem, and in a post-quantum deployment it acquires a second
+dimension: the identifier that names the key has to name a post-quantum
+algorithm, and it has to be an identifier that the trust anchor's registry
+actually contains. An object identifier nobody has registered is not a key
+identifier. It is a string.
+
+\section{The discovery problem}
+\label{sec:x509-discovery}
+
+The problem splits into two questions, and the specifications that answer them
+are different documents. The first is how the verifier gets the key at all: a
+certificate chains to a trust anchor, and in the deployment ecosystem around
+this protocol the short-lived certificates are found through a Certificate
+Transparency log --- RFC 6962, and RFC 9162, which is version 2.0 of that
+protocol and obsoletes it. Both are Experimental, and neither decides trust.
+Transparency answers whether a certificate was issued and when; the trust
+anchor answers whether the issuer was entitled to issue it.
+
+The second question is what the certificate says about the key. This is where
+the post-quantum transition has work to do, and where the object identifiers
+of the IETF's PKIX algorithm registry come in.
+
+\section{ML-KEM in X.509}
+\label{sec:x509-mlkem}
+
+RFC 9935 specifies the algorithm identifiers for ML-KEM in X.509. It is a
+Proposed Standard, published in March 2026, and it defines three object
+identifiers, placed under a new arc:
+
+\begin{codeblock}
+nistAlgorithms OBJECT IDENTIFIER ::= { joint-iso-ccitt(2)
+  country(16) us(840) organization(1) gov(101) csor(3)
+  nistAlgorithm(4) }
+
+kems OBJECT IDENTIFIER ::= { nistAlgorithms 4 }
+
+id-alg-ml-kem-512  OBJECT IDENTIFIER ::= { kems 1 }
+id-alg-ml-kem-768  OBJECT IDENTIFIER ::= { kems 2 }
+id-alg-ml-kem-1024 OBJECT IDENTIFIER ::= { kems 3 }
+\end{codeblock}
+
+That is \code{2.16.840.1.101.3.4.4.1}, \code{2.16.840.1.101.3.4.4.2} and
+\code{2.16.840.1.101.3.4.4.3} in decimal. Two rules about the certificate
+follow, and both of them matter for a format that has to interoperate with
+implementations that were written before the identifiers existed. The
+parameters field of the AlgorithmIdentifier for the ML-KEM public key must be
+absent. And the key usage extension must have keyEncipherment as its only
+key usage set, for any certificate that indicates an ML-KEM key in its
+SubjectPublicKeyInfo.
+
+The first rule means that the object identifier is the whole of the algorithm
+identification. There is no field in the certificate in which a second,
+conflicting name for the algorithm could be written, so a verifier that has
+resolved the identifier knows the algorithm and cannot be told otherwise by
+the certificate. The second rule reflects what an ML-KEM key is: a key
+encapsulation key, used to establish a shared secret, and not a signing key.
+In this protocol it is the verifier's key that such a certificate names --- the
+encapsulation key to which a sender encapsulates, and the decapsulation key
+that turns the encapsulated secret into the key schedule's input.
+
+\section{ML-DSA in X.509}
+\label{sec:x509-mldsa}
+
+The corresponding document for ML-DSA is RFC 9881, a Standards Track
+specification published in October 2025. Its identifiers sit on a different
+arc:
+
+\begin{codeblock}
+id-ml-dsa-44 OBJECT IDENTIFIER ::= { nistAlgorithms 4 sigAlgs 3 id-ml-dsa-44(17) }
+id-ml-dsa-65 OBJECT IDENTIFIER ::= { nistAlgorithms 4 sigAlgs 3 id-ml-dsa-65(18) }
+id-ml-dsa-87 OBJECT IDENTIFIER ::= { nistAlgorithms 4 sigAlgs 3 id-ml-dsa-87(19) }
+\end{codeblock}
+
+which is \code{2.16.840.1.101.3.4.3.17}, \code{2.16.840.1.101.3.4.3.18} and
+\code{2.16.840.1.101.3.4.3.19}. The same three values are cited in RFC 10073
+for the ML-DSA component of a composite signature, which is a useful
+cross-check: the identifier for a component algorithm is the identifier the
+algorithm has everywhere else.
+
+The two arcs are worth keeping apart. ML-KEM identifiers live under the arc
+\code{2.16.840.1.101.3.4.4} and ML-DSA identifiers under
+\code{2.16.840.1.101.3.4.3}, so a truncation cannot turn one into the other,
+and a certificate whose SubjectPublicKeyInfo names a key encapsulation key
+cannot be mistaken for one that names a signing key. RFC 9881 requires the
+same thing of the parameters field as RFC 9935 does: the parameters must be
+absent, and the AlgorithmIdentifier is a sequence of one component, the
+identifier itself.
+
+\section{Composite signatures, and what they cost}
+\label{sec:x509-composite}
+
+A deployment that wants a certificate to be acceptable to both a
+post-quantum-aware verifier and one that has not finished migrating needs a
+hybrid. RFC 10073, a Proposed Standard published in November 2026, defines
+the composite form for X.509. It registers eighteen object identifiers in the
+SMI Security for PKIX Algorithms registry, from
+\code{1.3.6.1.5.5.7.6.37} to \code{1.3.6.1.5.5.7.6.54}, each pairing one
+ML-DSA parameter set with one traditional algorithm and one pre-hash
+function: \code{COMPSIG-MLDSA44-Ed25519-SHA512} at
+\code{1.3.6.1.5.5.7.6.39} and \code{COMPSIG-MLDSA87-Ed448-SHAKE256} at
+\code{1.3.6.1.5.5.7.6.51} are two of them.
+
+A composite signature is not two signatures stapled together. Both component
+signatures are made over the same message representative,
+
+\begin{codeblock}
+M' := Prefix || Label || len(ctx) || ctx || PH( M )
+\end{codeblock}
+
+where the prefix is the ASCII string \code{CompositeAlgorithmSignatures2025},
+the label is specific to each composite algorithm and is also passed into
+ML-DSA as its context, and the length of the context is encoded as a single
+unsigned byte, as in FIPS 204. The two components therefore commit to the same
+domain-separated message, and a verifier checks each component signature
+individually before accepting the pair.
+
+What the composite buys is stated in the terminology document RFC 9794: a
+post-quantum traditional hybrid scheme is a multi-algorithm scheme in which at
+least one component algorithm is post-quantum and at least one is traditional,
+and the design is aimed at requiring the successful breaking of all component
+algorithms before the hybrid scheme's security properties fail. What it costs
+is visible in two places. The first is size. An ML-DSA-65 signature is 3309
+bytes and an Ed25519 signature is 64, so a composite is 3373 bytes of signature
+and 1984 bytes of public key; the arithmetic is unglamorous and it is the
+arithmetic that decides whether a device can hold one. The second cost is the
+number of verifiers that must be trusted. A composite signature is acceptable
+only while both component keys are acceptable, so a verifier must implement
+both algorithms, hold both public keys, and enforce two key lifecycles whose
+expiry, rotation and revocation are separate events.
+
+\section{Hybrids, and the order of the components}
+\label{sec:x509-order}
+
+RFC 9794, published in June 2025 and Informational, supplies the vocabulary
+this book uses for hybrids: a \emph{traditional algorithm}, a
+\emph{post-quantum algorithm}, a \emph{hybrid} combining the two for key
+establishment or digital signatures, and the \emph{component algorithms} that
+form it. The vocabulary matters because the alternatives --- classical,
+pre-quantum, quantum-vulnerable, double-algorithm --- are all in circulation,
+and a protocol document that uses one of them quietly departs from the
+terminology the IETF has settled on.
+
+RFC 10024, a Proposed Standard published in August 2026, standardises three
+hybrid key agreement mechanisms for TLS 1.3: X25519MLKEM768,
+SecP256r1MLKEM768 and SecP384r1MLKEM1024. The order of the components in
+those groups is not uniform, and the non-uniformity has a reason. In
+X25519MLKEM768 the shared secret is the ML-KEM secret followed by the X25519
+secret, 64 bytes in all. In SecP256r1MLKEM768 it is the ECDHE secret followed
+by the ML-KEM secret, also 64 bytes. In SecP384r1MLKEM1024 it is the ECDHE
+secret followed by the ML-KEM secret, 80 bytes. The explanation is that NIST
+SP 800-56Cr2 requires the first secret to come from a FIPS-approved scheme,
+and a certified secp256r1 implementation is expected to remain more
+ubiquitous for some years; so the ML-KEM secret goes first where the
+traditional component is X25519, and second where it is secp. The
+consequence is stated in the document itself: for the two secp groups the ECDHE
+implementation must be certified, while the ML-KEM implementation does not
+require certification.
+
+The client key share is ordered differently again. For X25519MLKEM768 the
+client's key exchange value is the ML-KEM-768 encapsulation key followed by
+the X25519 ephemeral share, 1216 bytes, and the specification notes that this
+is the reverse of the other groups, for historical reasons. The two secp
+groups put the ECDHE share first.
+
+The lesson for a bundle format is not to copy the groups but to copy the
+discipline. The order of the components is part of the algorithm identifier,
+not a detail of the implementation, and a format that names a hybrid without
+naming its ordering names two different byte strings to two different
+parties. Two implementations that both claim to implement the same named
+hybrid and concatenate in opposite orders compute different shared secrets,
+and the failure looks like a broken key encapsulation mechanism rather than
+like a disagreement about order.
+
+\section{Does the bundle name its algorithms, or does the trust anchor?}
+\label{sec:x509-policy}
+
+Both, and the division of labour is the same division of labour that the rest
+of the book has used.
+
+The bundle names the algorithms it used, because a verifier cannot interpret
+bytes whose algorithm it does not know: it must know how to hash, how to
+verify, how to decapsulate and how to open. The declaration is inside the
+signed manifest, so it is authenticated: an adversary who rewrites it breaks
+the signature. Authentication is not authorisation, and the declaration is a
+claim, not a decision.
+
+The trust anchor names the algorithms it will accept, because that set is a
+property of the deployment rather than of the bundle. The reference
+implementation compares the declared set as a whole, by equality, against the
+set it is configured to accept: a bundle that declares a different AEAD is
+rejected, and so is one that omits a member or adds one. The verifier's check
+is therefore an intersection, and when the intersection is empty the bundle is
+refused by policy --- which is a different outcome from a signature that
+fails to verify, and a different one that a consumer should report differently.
+
+Two things cannot make that decision. The key identifier cannot, because it is
+unauthenticated: it may tell the verifier where to look, and the anchor decides
+what counts. And the certificate cannot, in the sense of deciding what is
+acceptable: it says which algorithm the key is for, and the anchor says which
+algorithms are allowed. The structural point is that RFC 9935 and RFC 9881
+both require the parameters field to be absent, so the object identifier is
+the whole of the algorithm identification and there is no place in the
+certificate for a second, conflicting name. That is precisely why a hybrid
+has to be named by a single composite identifier, as RFC 10073 does, rather
+than by two identifiers in one certificate.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_x509_map.pdf}
+\caption{How a verifier finds the key: from the trust anchor, through the
+certificate, to the algorithm identifier that names the post-quantum key.}
+\label{fig:x509-map}
+\end{figure}
+
+\begin{commonmyths}
+\item \textbf{The certificate says which algorithms are acceptable.} It says
+which algorithm the key is for. The trust anchor says which are acceptable, and
+the certificate cannot carry a second name because its parameters field must
+be absent.
+\item \textbf{A hybrid's name determines the order of its components.} It
+does not, across groups: the ML-KEM secret comes first in X25519MLKEM768 and
+the ECDHE secret comes first in the two secp groups.
+\item \textbf{A composite signature is two signatures stapled together.} Both
+components sign the same domain-separated representative, the label being
+passed into ML-DSA as its context.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item RFC 9935 registers three ML-KEM identifiers under
+\code{2.16.840.1.101.3.4.4}, RFC 9881 three ML-DSA identifiers under
+\code{2.16.840.1.101.3.4.3}, and in both the parameters field must be absent,
+so the identifier is the whole of the algorithm identification.
+\item RFC 10073 registers eighteen composite identifiers from
+\code{1.3.6.1.5.5.7.6.37} upwards, each pairing ML-DSA with a traditional
+algorithm, both signing the same domain-separated message. The cost is size
+and the number of key lifecycles a verifier must police.
+\item The order of a hybrid's components is part of the algorithm, not a
+detail: RFC 10024 puts the ML-KEM secret first in X25519MLKEM768 and the
+ECDHE secret first in the two secp groups.
+\item The bundle names the algorithms it used; the trust anchor names the
+algorithms it will accept. The key identifier names neither, because it is
+unauthenticated.
+\end{keytakeaways}

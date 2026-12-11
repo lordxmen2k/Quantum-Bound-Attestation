@@ -1,0 +1,189 @@
+% =====================================================================
+%  Chapter 29
+% =====================================================================
+\chapter{Nonces, Rollback, and the Clock}
+\label{ch:nonce-and-clock}
+
+Three timers run against this protocol, and only one of them is inside the
+bundle. The AEAD's nonce must never repeat under a key, and the protocol
+takes care of that by construction. The expiry field must be compared
+against a clock, and the clock is outside the bundle and outside the
+protocol's control. The rollback problem is not a timer at all, and it is
+the one that a nonce ledger does not solve on its own.
+
+\section{The nonce discipline of GCM}
+\label{sec:gcm-nonce-discipline}
+
+AES in Galois/Counter Mode encrypts a message by generating a keystream and
+combining it with the plaintext, and the keystream is indexed by a counter
+that starts from the initialisation vector. NIST SP 800-38D is explicit
+about what the initialisation vector must satisfy: for a given key, the
+initialisation vector must be unique. The standard fixes the construction
+precisely, and in the case this protocol uses, an initialisation vector of
+96 bits, the counter block is the initialisation vector followed by 31 zero
+bits and a single one bit.
+
+The requirement is not a formality, and the reason is that GCM is a
+counter-mode construction with an authentication tag computed over the same
+key stream. If the same initialisation vector is used twice under the same
+key, the keystream repeats. Two ciphertexts under one initialisation vector
+then differ by the exclusive-or of their plaintexts, which leaks
+information about both, and the repeated keystream also weakens the
+authentication tag, because the same key stream is used to mask the
+authentication data. A forgery that should cost a forgery attempt becomes
+cheaper, and the confidentiality of the plaintext is lost before the
+authentication is even considered.
+
+The standard's tables bound the length of the initialisation vector, of the
+associated data and of the plaintext for each permitted tag length. This
+protocol uses the 96-bit initialisation vector and a 128-bit tag, which is
+the combination the standard's tables cover most widely, and it places no
+limit on the associated data beyond the length of the manifest.
+
+This protocol uses two nonces, and they should not be confused. The AEAD
+nonce is 12 bytes of fresh randomness, generated at sealing time and
+carried in the manifest alongside the KEM ciphertext; it is the GCM
+initialisation vector. The context nonce is 32 bytes, carried in the signed
+context, and it is the salt of the key derivation. They are independent
+values with independent jobs, and the AEAD nonce is not derived from the
+context nonce, nor the other way round. The one property both share is that
+the manifest's signature covers them, so an adversary cannot substitute one
+for another without invalidating the bundle.
+
+\section{Why the context nonce is not a counter}
+\label{sec:why-the-context-nonce-is-random}
+
+The key derivation takes the context nonce as its salt:
+$$K_{\enc} = \mathsf{HKDF}\text{-}\mathsf{SHA384}\bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\ \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\ L = 32\bigr).$$
+The consequence is that two bundles with the same context nonce derive the
+same encryption key, provided they share the KEM shared secret, which two
+bundles for the same recipient do. The context nonce is therefore not a
+label. It is a key-separating value, and its uniqueness is a security
+requirement of the same order as the AEAD nonce's.
+
+A counter would satisfy that requirement only if the counter were
+monotone and never restarted, and a timestamp would satisfy it only if
+clocks were exact. Neither holds in the environments this protocol is meant
+for. Two bundles sealed inside the same second share a timestamp. A host
+whose clock is adjusted backwards repeats a timestamp it has already used. A
+device whose real-time clock starts from a default value, or whose clock is
+corrected by a network time protocol, can repeat one as well. A counter
+stored on the sealing host is one file that can be lost, restored from a
+backup, or cloned to a second machine.
+
+Randomness avoids all of these. The context nonce is 32 bytes drawn from
+the operating system's random source, and the review sampled twenty-five of
+them and found them distinct. The cost is that the nonce carries no
+meaning: it cannot be ordered, it cannot be used to tell a later bundle
+from an earlier one, and it cannot serve as a clock substitute. The
+protocol keeps the ordering information in the timestamps, where it belongs,
+and keeps the uniqueness information in the nonce.
+
+The implementation does allow a caller to supply the context nonce
+explicitly, and the review noted the consequence: two bundles sealed with
+the same caller-supplied nonce derive the same key. Because the AEAD nonce
+is drawn separately and randomly, that situation does not break GCM, and the
+two bundles are still distinguished by their nonces in the ledger. It does,
+however, break the uniqueness semantics the derivation relies on, and it is
+the kind of parameter that belongs in tests rather than in production code.
+
+\section{Expiry and the clock}
+\label{sec:expiry-and-the-clock}
+
+The manifest carries two timestamps: the time at which the bundle was issued
+and the time at which it expires. Both are written in a single fixed
+format, UTC to the second, and both are signed, so neither can be moved
+without invalidating the bundle, and both are enforced by the verifier
+rather than by the artefact. A timestamp that does not parse is a rejected
+bundle rather than an unhandled exception. A bundle whose expiry has
+passed is refused with \code{EXPIRED}, and a bundle whose issue time lies in
+the future is refused with \code{NOT YET VALID}. The implementation allows five minutes of
+slack on the issue time, so that a small disagreement between two clocks
+does not reject a bundle that was just issued.
+
+The clock itself is not in the bundle, and this is the point at which the
+protocol reaches the end of what it can enforce. A verifier whose clock is
+wrong --- set back by an hour, or controlled by an adversary --- will accept
+bundles that have expired and reject bundles that have not. No field of the
+manifest can repair this, because the fields are signed and the clock is
+not. The trust anchor for time is the host, and the protocol's contribution
+is to make the comparison explicit and to record the timestamps that the
+comparison is made against.
+
+The reference implementation takes the current time from the caller rather
+than reading it itself, and the trade-off is deliberate. Reading the system
+clock inside the library would make the expiry behaviour untestable except
+by waiting: no test could exercise the expired path without either sleeping
+until a bundle really expired or changing the host's clock. Taking the time
+as an argument makes the expired case a single call with a different
+argument, and the adversarial review used exactly that: a bundle whose
+expiry was set in the year 2000 was rejected under the real clock and
+accepted when the caller supplied an earlier time. The behaviour is correct
+and the danger is in the interface. A library that trusts its caller is
+trusting the caller to obtain time from somewhere trustworthy, and the
+command line, which uses the system clock, is the component that has to be
+right.
+
+\section{Rollback}
+\label{sec:rollback}
+
+Rollback is the attack that an adversary with write access to the store
+carries out by presenting a bundle that is not the newest one. The write
+access matters: an adversary who can only observe cannot roll back, because
+the bundle it replays is genuinely new to a verifier that has not seen it,
+and the ledger accepts it as a first presentation. The bundle
+is old, but it is not corrupt. Its signature verifies, its tag verifies, its
+expiry has not passed, and its nonce has never been seen by this verifier,
+because it is a different bundle. Every check the protocol offers succeeds.
+
+The distinction is between freshness in the sense of \emph{not seen before}
+and freshness in the sense of \emph{the one that was issued last}. A nonce
+ledger records the first and not the second, because what it stores is
+nonces: the older bundle carries a nonce that the ledger has never seen, so
+the ledger has nothing to say about it. This is the limitation the review
+identified, and it is the reason a nonce ledger alone does not close
+rollback.
+
+Closing it requires the ledger to record something about the bundles it has
+seen rather than merely the nonces. A verifier that remembers the highest
+issue time it has accepted, and refuses any bundle issued at or before it,
+detects the rollback: the older bundle carries an earlier issue time. The
+state grows by one number rather than by one line per bundle, and the
+comparison is a timestamp comparison rather than a set membership test. The
+alternative is a monotonic sequence number issued by the attester and
+recorded by the verifier, which is stronger, because it does not depend on
+the clocks of two parties agreeing.
+
+There is a second answer, and it is the one the expiry field already
+provides. An adversary can only roll back to a bundle that has not expired,
+so the rollback window is bounded by the expiry period. A deployment that
+sets a short expiry, in the reference implementation one hour by default,
+bounds the window at the cost of more frequent re-attestation. Neither
+answer is a substitute for the other: the ledger's monotonicity stops the
+rollback inside the window, and the window bounds what an adversary can
+achieve when the ledger is not shared between verifiers.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_rollback.pdf}
+\caption{Rollback: an older bundle that is still inside its expiry window,
+and a ledger that distinguishes it from the current one.}
+\label{fig:rollback}
+\end{figure}
+
+\begin{keytakeaways}
+\item GCM requires the initialisation vector to be unique under a key. This
+protocol uses 12 fresh random bytes for it, separately from the context
+nonce and independently of it.
+\item The context nonce is the salt of the key derivation, so two bundles
+that share it share a key. It is 32 bytes of randomness rather than a
+timestamp or a counter, because timestamps repeat and counters are state.
+\item The expiry and issue times are signed and enforced by the verifier, and
+the clock is outside the bundle. A wrong clock is a property of the host,
+not a defect in the protocol.
+\item Taking the time from the caller is what makes expiry testable; the
+price is that the library trusts its caller to get it right.
+\item A nonce ledger detects replay but not rollback, because the rolled-back
+bundle carries a nonce the ledger has never seen. Detecting rollback needs
+a record of the bundles seen, such as the highest issue time accepted.
+\end{keytakeaways}

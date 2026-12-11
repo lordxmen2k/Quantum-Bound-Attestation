@@ -1,0 +1,20 @@
+{
+  "requests": [
+    {
+      "prompt": "A flat 2D mid-century screen-print poster in the style of a 1960s NASA technical mission poster. No text, no lettering, no numbers, no logos, no watermark anywhere.\n\nDeep midnight-blue ink field (near-black navy) covering the entire frame edge to edge, with visible halftone dot texture and slight offset-printing registration drift, as if screen-printed on textured paper.\n\nComposition: a large circular attestation seal medallion rendered as many fine concentric line rings, sitting in the upper-middle of the frame, slightly left of centre. Behind and around it a vast faint wireframe lattice sphere built from small mint-green points connected by thin lines, receding into depth. Four straight mint-green beams radiate inward from the frame edges and converge into the medallion, meeting it as a single bound ring. Inside the medallion, a small solid amber shape: a stylised hexagonal seal with a bright centre point. A few thin amber orbit arcs sweep across the upper right.\n\nLimited flat spot-colour palette: midnight blue ground, mint-green phosphor line work, one amber accent, off-white highlights. Screen-print texture, slight paper grain, mid-century geometric flatness.\n\nThe lower third of the frame is quieter and mostly empty dark ground with only sparse faint lattice points, so that text can be set there. Nothing in the image overlaps the bottom-left corner except plain ground.\n\nFlat 2D graphic design. No 3D book spine, no book page edges, no binding, no perspective tilt, no mockup, no frame, no border, no white margin. The artwork bleeds to every edge.",
+      "aspect_ratio": "2:3",
+      "area": "4K",
+      "n": 1,
+      "output_format": "jpeg",
+      "output_file": "qba_cover_front_art"
+    },
+    {
+      "prompt": "A flat 2D mid-century screen-print poster in the style of a 1960s NASA technical mission poster, a companion plate to a related front cover. No text, no lettering, no numbers, no logos, no watermark anywhere.\n\nDeep midnight-blue ink field (near-black navy) covering the entire frame edge to edge, with visible halftone dot texture and slight offset-printing registration drift, as if screen-printed on textured paper.\n\nComposition: the upper-left third is deliberately quiet, a plain dark ground with only a faint scatter of small mint-green points and one thin horizontal hairline, so that text can be set there. The illustration occupies the lower-right two-thirds: a large circular wireframe globe built from fine mint-green latitude and longitude arcs, tilted in flat 2D, with a bright off-white point at its centre and four thin mint-green beams running into it from the frame corners. A single amber arc sweeps around the outside of the globe, and a soft halo of scattered dots fades toward the top left.\n\nLimited flat spot-colour palette: midnight blue ground, mint-green phosphor line work, one amber accent, off-white highlights. Screen-print texture, slight paper grain, mid-century geometric flatness.\n\nFlat 2D graphic design. No 3D book spine, no book page edges, no binding, no perspective tilt, no mockup, no frame, no border, no white margin. The artwork bleeds to every edge.",
+      "aspect_ratio": "2:3",
+      "area": "4K",
+      "n": 1,
+      "output_format": "jpeg",
+      "output_file": "qba_cover_back_art"
+    }
+  ]
+}

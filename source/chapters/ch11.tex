@@ -1,0 +1,260 @@
+\chapter{Canonical Encoding: One Object, One Byte String}
+\label{ch:canonical}
+
+Every signature in this protocol is over a byte string. That byte string is the
+manifest, and the manifest is JSON. JSON has a property that most of the formats it is
+compared with do not have: one object has many byte representations, and each of them
+is a perfectly legal document. A digest, meanwhile, is a statement about bytes and
+knows nothing about objects. Before a verifier can say anything about a signature over
+a manifest, it has to know which bytes were signed. This chapter is about the rule that
+answers the question, and about the discipline that makes the rule enforceable.
+
+\section{A digest names bytes, not meanings}
+
+A hash function maps a byte string to a fixed-length byte string. Two different byte
+strings give two different digests with overwhelming probability, and the same byte
+string always gives the same digest. That is the whole of what a digest knows. It does
+not know that two byte strings are two spellings of one object; it knows that they are
+two byte strings, and it answers differently about each.
+
+The consequence is that the phrase "the digest of the manifest" is not well formed
+until the bytes of the manifest have been fixed. A manifest that arrives with its
+members in one order, with one spelling of its numbers and one spelling of its
+timestamps, is one object and one byte string. The same manifest with its members
+reordered, its numbers respelled and its whitespace adjusted is the same object and a
+different byte string, with a different digest. Neither is wrong. The point is that a
+signature over the second does not verify against the first, and no amount of
+arithmetic will change that.
+
+\section{One object, several byte strings}
+
+RFC 8259, the JSON specification, is permissive by design. Whitespace may appear
+between any two tokens. Member order is not significant. A number may be written in
+many forms, and the form determines its value only after a parser has interpreted it.
+A string may be written with escapes or without them. And a member name may appear
+more than once.
+
+RFC 8785, the JSON Canonicalization Scheme, works through the same example the standard
+itself uses, and the example is worth reading in full because every rule of the
+standard is visible in it. The input of RFC 8785, Section 3.2.2 is
+
+\begin{codeblock}
+{
+  "numbers": [333333333.33333329, 1E30, 4.50,
+              2e-3, 0.000000000000000000000000001],
+  "string": "\u20ac$\u000F\u000aA'\u0042\u0022\u005c\\\"\/",
+  "literals": [null, true, false]
+}
+\end{codeblock}
+
+and the same object, serialised by a serializer compliant with ECMAScript's
+\code{JSON.stringify()}, is
+
+\begin{codeblock}
+{"numbers":[333333333.3333333,1e+30,4.5,0.002,1e-27],"string":
+"€$\u000f\nA'B\"\\\\\"/","literals":[null,true,false]}
+\end{codeblock}
+
+Three byte strings, one object: the input, a normalised serialisation that keeps the
+member order of the input, and the canonical form that RFC 8785, Section 3.2.3
+prescribes,
+
+\begin{codeblock}
+{"literals":[null,true,false],"numbers":[333333333.3333333,
+1e+30,4.5,0.002,1e-27],"string":"€$\u000f\nA'B\"\\\\\"/"}
+\end{codeblock}
+
+Note what happened to the numbers. The input carried 333333333.33333329, and the
+canonical form carries 333333333.3333333, because the value is an IEEE 754
+double-precision number and the canonical spelling is the one ECMAScript produces for
+that double. The input carried 1E30 and 4.50, and the canonical form carries 1e+30
+and 4.5. The input carried 0.000000000000000000000000001, and the canonical form
+carries 1e-27. The input carried the euro sign as an escape and a carriage return as
+\code{\textbackslash u000f}, and the canonical form carries the euro sign as itself and
+the control character as a lowercase hexadecimal escape.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_jcs_example.pdf}
+\caption{Two JSON documents that parse to the same object, and the single canonical
+byte string that RFC 8785 produces from both.}
+\label{fig:jcs-example}
+\end{figure}
+
+\section{The rules of RFC 8785}
+
+The rules are short, and each of them exists because something in the permissive
+grammar of JSON would otherwise admit two spellings of one object.
+
+\begin{table}[H]
+\centering
+\caption{The rules of the JSON Canonicalization Scheme, with the section of RFC 8785
+that states each one.}
+\label{tab:jcs-rules}
+\begin{tabularx}{\textwidth}{@{}P{1.85in} P{1.85in}@{}}
+\toprule
+\hyphenpenalty=10000 Rule and source &
+\hyphenpenalty=10000 What it settles \\
+\midrule
+No duplicate property names (Section 3.1) &
+\hyphenpenalty=10000 The input is refused, not repaired. \\
+Strings expressible as Unicode; numbers expressible as IEEE 754 doubles (Section 3.1) &
+\hyphenpenalty=10000 The domain of the canonicaliser is fixed. \\
+No whitespace between tokens (Section 3.2.1) &
+\hyphenpenalty=10000 The form of the output is fixed. \\
+\code{null}, \code{true} and \code{false} (Section 3.2.2.1) &
+\hyphenpenalty=10000 The literals are spelled one way. \\
+String escaping (Section 3.2.2.2) &
+\hyphenpenalty=10000 Control characters, backslash and quote are escaped; the rest is emitted as is. \\
+Number serialisation (Section 3.2.2.3) &
+\hyphenpenalty=10000 The ECMAScript number format, with NaN and Infinity refused. \\
+Property sorting (Section 3.2.3) &
+\hyphenpenalty=10000 Recursive, by UTF-16 code unit, on the raw name. \\
+UTF-8 output (Section 3.2.4) &
+\hyphenpenalty=10000 The canonical form is a byte string. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Four of these deserve a sentence each, because they are the ones that surprise
+implementers.
+
+The sorting rule of Section 3.2.3 compares property name strings as arrays of UTF-16
+code units, using pure value comparisons with the code units treated as unsigned
+integers and no regard for locale. The comparison is applied to the raw, unescaped
+name, so a newline in a name is the code point U+000A and not the two characters
+\code{\textbackslash u000a}. The rationale the standard gives is that the UTF-16
+basis maps directly onto the string type of ECMAScript, Java and .NET. Sorting by
+UTF-8 bytes instead would be simpler and would be wrong: the two orders differ for
+names outside the ASCII range, and a verifier that sorts by UTF-8 bytes computes a
+different canonical form from a signer that sorts by UTF-16 code units. Array element
+order is never changed; only the members of objects are sorted, and objects nested in
+arrays are sorted in turn.
+
+The number rule of Section 3.2.2.3 delegates to ECMAScript, Section 7.1.12.1, including
+the enhancement the standard notes as Note 2. Since NaN and Infinity are not permitted
+in JSON, an occurrence of either must cause a compliant implementation to terminate
+with an appropriate error.
+
+The string rule of Section 3.2.2.2 requires a code point in the ASCII control range
+U+0000 to U+001F to be written in lowercase hexadecimal notation, unless it is one of
+the five predefined control characters U+0008, U+0009, U+000A, U+000C and U+000D,
+which are written as the two-character escapes \code{\textbackslash b},
+\code{\textbackslash t}, \code{\textbackslash n}, \code{\textbackslash f} and
+\code{\textbackslash r}. A code point outside the control range is written as itself,
+unless it is a backslash or a double quote. Lone surrogates must cause a compliant
+implementation to terminate with an appropriate error.
+
+The UTF-8 rule of Section 3.2.4 closes the sequence: the result of everything above
+must be encoded in UTF-8, because the canonical form is a byte string and not a
+sequence of characters.
+
+\section{Duplicate member names must be rejected, not resolved}
+
+RFC 8785, Section 3.1 states the constraint as a prohibition on the input data:
+JSON objects must not exhibit duplicate property names.
+
+The alternative is to resolve the ambiguity, by declaring that the first occurrence
+wins or that the last occurrence wins. Both are defensible, and that is the problem.
+Every parser in the ecosystem would have to make the same choice, and the choice would
+have to be the same one on both sides of every signature. A verifier that keeps the
+last occurrence and a signer that keeps the first are not disagreeing about a
+document; they are disagreeing about what the document says, and each of them is
+holding the other wrong. The disagreement is invisible, because nothing in either
+document says that a name was repeated.
+
+Rejecting the document removes the need for agreement. A document with a repeated
+member name has no canonical form, so it is not a document that can be signed, and the
+only possible answer is that the input is inadmissible. Refusing is a decision that
+every implementation can make independently and arrive at the same place.
+
+The reference implementation makes that decision at the door. Its JSON loader,
+\code{loads\_strict}, parses with an \code{object\_pairs\_hook} that raises on a
+repeated member name, because Python's own JSON module silently keeps the last
+occurrence and a bundle carrying a duplicate key could read differently in a parser
+that keeps the first.
+
+\section{What happens when the verifier re-serialises differently}
+
+The failure that a canonical form prevents is worth stating in the order it occurs.
+
+Suppose a signer signs a byte string $B$, and a verifier parses $B$ into an object,
+re-serialises that object into $B'$, and checks the signature against $B'$. If the
+implementation of the re-serialisation is not the canonical one, two things can go
+wrong. If $B' \neq B$, the signature check fails even though nothing has been tampered
+with: the verifier is checking a signature over bytes the signer never produced, and
+the honest document is rejected. If the re-serialisation is not injective, that is, if
+two different objects map to the same byte string, then a signature over one object
+validates for another, and the verifier has accepted a document that was never signed.
+
+RFC 8785 is constructed so that neither can happen: the canonical form is a function
+of the object and of nothing else, so re-serialising any object always yields the same
+bytes, and two objects that differ cannot yield the same bytes. The rules are also
+fixed tightly enough that two independent implementations produce the same bytes,
+which is why the number rule delegates to ECMAScript rather than inventing a format,
+and why the sorting rule is defined on UTF-16 code units rather than on bytes.
+
+\section{The general rule}
+
+A signed structure therefore carries three obligations, and a protocol that satisfies
+only the first has not solved the problem.
+
+The first is a canonical form: exactly one byte string for each object, defined so
+that independent implementations agree on it.
+
+The second is a distinguished one: the bytes that are signed, and the bytes that are
+hashed, and the bytes that are used as the associated data of the AEAD, must be the
+canonical bytes and not the bytes that happened to arrive over the wire. A signature
+over a document that a verifier may re-serialise in six different ways is a signature
+over nothing.
+
+The third is the discipline of rejecting anything that does not parse into the
+canonical form. A duplicate member name, a non-finite number, a lone surrogate, a
+member name that is not a string: each of these is a document that has no canonical
+form, and each is refused rather than repaired. Repairing is what turns a strict
+parser into a lenient one, and a lenient parser is where the canonicalisation
+attacks live.
+
+\section{The canonicalisation attack, and the strict loader}
+
+A canonicalisation attack does not break the signature. It breaks the mapping from
+bytes to objects, and it does so by exploiting the gap between what the signer read
+and what the verifier reads. The duplicate member name is the textbook instance: the
+signer and the verifier each read a document, each read a well-formed document, each
+read what they believe to be the same document, and each read a different one.
+
+The reference implementation closes that instance and its relatives in three places at
+once. The loader refuses a repeated member name before anything else happens, so a
+bundle with a duplicate key never reaches the signature check. The canonicaliser
+refuses what it cannot canonicalise: it raises on a member name that is not a string,
+on a floating-point value, and on any type it does not support, and it does so with a
+comment that says why. And it sorts the members of every object by the UTF-16 code
+units of the raw property name, escapes strings by the rules of Section 3.2.2.2, and
+emits UTF-8, so the canonical bytes it produces are the canonical bytes the standard
+describes.
+
+The same canonical bytes are then used twice over: the ML-DSA signature covers
+\code{canonical\_json(manifest)}, and the associated data of the AEAD is the canonical
+serialisation of the same manifest. Signer and verifier cannot disagree about what
+was signed, because neither of them is allowed to have an opinion.
+
+The honest limit on this claim is worth stating as well. The reference implementation
+is written in interpreted Python so that it can be read against the standard line by
+line, and it is not a production-grade JSON parser. The strict loader covers the
+duplicate-name differential that RFC 8785 names; it is not a claim to have closed
+every differential that a general-purpose parser might carry.
+
+\begin{keytakeaways}
+\item A digest is a statement about bytes. A signature over a manifest is a signature
+  over a byte string, and the byte string has to be fixed before the signature means
+  anything.
+\item One JSON object has many legal byte representations. A canonical form is what
+  turns it into one.
+\item RFC 8785 fixes the form: no whitespace, sorted members by UTF-16 code unit, the
+  ECMAScript number format, the specified string escapes, and UTF-8 output.
+\item Duplicate member names are rejected rather than resolved, because resolving them
+  requires every parser in the ecosystem to agree and no such agreement can be
+  assumed.
+\item A signed structure needs a canonical form, a distinguished one, and a loader that
+  refuses everything it cannot canonicalise.
+\end{keytakeaways}

@@ -1,0 +1,197 @@
+
+\chapter{ML-KEM: The Fujisaki-Okamoto Transform and Implicit Rejection}
+\label{ch:mlkem-fo}
+
+\section{Why K-PKE Cannot Stand Alone}
+
+The component scheme of the previous chapter is a public-key encryption scheme, and a
+public-key encryption scheme is judged against the attacks an adversary can mount when
+the adversary may ask for decryptions. The strongest of those is the chosen-ciphertext
+attack. In it the adversary is given a decryption oracle: it may submit any ciphertext it
+likes and observe the plaintext that comes back, and it may do so before and after it is
+handed a challenge ciphertext. A scheme that resists this is said to be IND-CCA2-secure.
+
+K-PKE does not resist it, and the standard says so twice. FIPS 203, Section 3.2, states
+that the scheme K-PKE is not IND-CCA2-secure and shall not be used as a stand-alone
+scheme. Section 3.3 makes it a requirement: the public-key encryption scheme K-PKE
+described in Section 5 shall not be used as a stand-alone cryptographic scheme, and
+K-PKE.KeyGen, K-PKE.Encrypt and K-PKE.Decrypt are not approved for use as a public-key
+encryption scheme. The reason is not a defect in the noise or in the arithmetic. The
+reason is that a ciphertext is malleable, and the malleability is strong enough to turn a
+decryption oracle into a reading of the plaintext.
+
+\section{A Chosen-Ciphertext Attack, Worked Out}
+
+The attack can be written out, because the arithmetic is small and the bounds are tight.
+The decryption of the previous chapter recovers
+$w = \mu + \mathbf{e}_2 + \mathbf{s}^{\mathsf{T}}\mathbf{e}_1 +
+\mathbf{e}^{\mathsf{T}}\mathbf{y}$, and the plaintext is
+$\operatorname{Compress}_1(w)$, one bit per coefficient. Three facts about these
+numbers do the work.
+
+First, the noise is tiny. Every coefficient of the noise term is bounded by 26 in the
+ML-KEM-768 case: the term $\mathbf{e}_2$ contributes at most 2, the term
+$\mathbf{s}^{\mathsf{T}}\mathbf{e}_1$ at most $k \cdot \eta_1 \cdot \eta_2 = 12$,
+and the term $\mathbf{e}^{\mathsf{T}}\mathbf{y}$ at most 12. Second, the two encodings
+of a bit are 1665 apart, since $\operatorname{Decompress}_1(1) = 1665$ and
+$\operatorname{Decompress}_1(0) = 0$. Third, the first $d_u$ bits of the ciphertext hold
+the compressed value of $u[0]$, ten of them for ML-KEM-768, and the adversary is free to
+set them to anything, because
+$\operatorname{Decompress}_{10}$ maps the 1024 possible values of that block onto 1024
+distinct values spread evenly across the modulus, three or four apart.
+
+An adversary holding a decryption oracle now scans that block. For each candidate
+value it submits the modified ciphertext and reads one bit of the answer. As the
+decompressed value of $u[0]$ rises, the recovered value $w[0]$ rises with it, and the
+first plaintext bit flips exactly once, when $w[0]$ crosses the midpoint between the two
+encodings of a bit. The adversary locates that crossing and thereby pins $w[0]$ down to
+within a few units. Because the noise is bounded by 26 and the encodings are 1665 apart,
+the value of $w[0]$ determines $\mu[0]$, and therefore the first plaintext bit of the
+challenge, exactly.
+
+The oracle answered only ciphertexts other than the challenge, so no rule of the game was
+broken. That is the point: a decryption oracle is more powerful than it looks when the
+ciphertext it is asked about can be edited. The fix is not to make the ciphertext rigid.
+The fix is to stop telling the decapsulator whether it is looking at the ciphertext it was
+sent.
+
+\section{The Fujisaki--Okamoto Transform as FIPS 203 Applies It}
+
+The remedy is the Fujisaki--Okamoto transform, introduced by Fujisaki and Okamoto in 2013
+and analysed modulo its constituents by Hofheinz, Hövelmanns and Kiltz in 2017, both of
+which FIPS 203 cites. The idea is to make the randomness of the encryption a function of
+the message and the public key, so that the recipient can recompute the encryption and
+compare it with what was received.
+
+Algorithm 17, ML-KEM.Encaps\_internal, is the encapsulator's half. It samples a 32-byte
+message $m$, derives both the shared secret and the encryption randomness from it and
+from the encapsulation key,
+
+\begin{equation}
+  (K, r) \leftarrow G(m \| H(ek)),
+  \qquad
+  c \leftarrow \text{K-PKE.Encrypt}(ek, m, r),
+\end{equation}
+
+and outputs the pair $(K, c)$. The function $G$ is SHA3-512, so $K$ and $r$ are the two
+32-byte halves of one hash; $H$ is SHA3-256 over the encapsulation key. Because $r$ is
+derived rather than sampled, the same $(ek, m)$ always yields the same ciphertext, and
+therefore the same shared secret.
+
+Algorithm 18, ML-KEM.Decaps\_internal, is the recipient's half. The decapsulation key is
+parsed into its four parts, the K-PKE decryption key, the K-PKE encryption key, the hash
+$h = H(ek)$ and the 32-byte value $z$:
+
+\begin{equation}
+  \begin{aligned}
+    m' &\leftarrow \text{K-PKE.Decrypt}(dk_{\mathrm{PKE}}, c) \\
+    (K', r') &\leftarrow G(m' \| h) \\
+    \overline{K} &\leftarrow J(z \| c) \\
+    c' &\leftarrow \text{K-PKE.Encrypt}(ek_{\mathrm{PKE}}, m', r')
+  \end{aligned}
+\end{equation}
+
+and then the comparison is made: if $c \neq c'$, the value of $K'$ is replaced by
+$\overline{K}$.
+
+The comparison is where the attack of the previous section dies. The adversary edited the
+ciphertext, so the recipient recovers some $m' \neq m$. The derived randomness $r'$ is a
+function of $m'$, so it differs from the $r$ that produced the ciphertext, so the
+re-encryption $c'$ differs from $c$, and the algorithm returns $\overline{K}$ instead of
+a key derived from the message. The adversary learns nothing, because the value it
+received depends on the secret $z$ and on the public ciphertext, and on nothing else.
+
+\section{Implicit Rejection}
+
+The name for that branch is implicit rejection, and FIPS 203 uses it in Section 6.3: the
+algorithm performs an implicit rejection, and the value of $K'$ is changed to a hash of
+$c$ together with the random value $z$ stored in the ML-KEM secret key. The function $J$
+is SHAKE256 and $z$ is a fresh random 32-byte value generated at key generation, so
+$\overline{K} = J(z \| c)$ is a 32-byte string that an adversary cannot reproduce and
+cannot correlate across two different ciphertexts.
+
+Two requirements of the standard govern this branch, and both exist to keep the rejection
+invisible. The first is that the implicit-reject flag, the boolean produced by comparing
+$c$ and $c'$, is a secret piece of intermediate data; it shall be destroyed prior to
+ML-KEM.Decaps\_internal terminating, and in particular returning the value of the flag as
+an output in any form is not permitted. The second is the general rule of Section 3.3:
+for ML-KEM.KeyGen, ML-KEM.Encaps and ML-KEM.Decaps, only the designated output may be
+retained in memory after the algorithm terminates, and all other data shall be destroyed
+before it terminates.
+
+FIPS 203 uses a variant of the transform that differs from the one in the third-round
+CRYSTALS-Kyber specification, and Appendix C says so: ML-KEM.Encaps no longer includes a
+hash of the ciphertext in the derivation of the shared secret, and ML-KEM.Decaps has been
+adjusted to match. The hash of the ciphertext was moved into $J(z \| c)$, where it does
+no harm, because the value it contributes is only ever returned on the rejection path.
+
+\section{Failure Rates, and the Absence of Failure}
+
+A decryption can fail. The noise is small, but it is not zero, and when it is large
+enough the recovered bit is wrong. FIPS 203, Table 1, puts a number on how often that
+happens: the decapsulation failure rates are $2^{-138.8}$ for ML-KEM-512, $2^{-164.8}$
+for ML-KEM-768 and $2^{-174.8}$ for ML-KEM-1024. The probability is taken over uniform
+seeds and, as the standard states in Section 3.2, under the heuristic assumption that
+hash functions and XOFs behave like uniformly random functions.
+
+What the standard does not do is report the failure. Section 3.2 states that the key
+establishment procedure of ML-KEM will never explicitly fail, meaning that both
+ML-KEM.Encaps and ML-KEM.Decaps will each output a 256-bit value. There is no error
+code, no exception, no distinguished output length. The failure, when it happens, is
+realised as an implicit rejection: the recovered message is wrong, so the re-encryption
+differs from the received ciphertext, so the algorithm returns $\overline{K}$, and the two
+parties hold different shared secrets. The failure is visible only in what the shared
+secret is used for.
+
+\section{What an Implementer May Report}
+
+An application that would like to know whether the peer sent a valid ciphertext cannot
+learn it from the interface, and the design is deliberate: a failure that is reported is a
+failure that an oracle can measure, and the whole point of the transform is that no such
+oracle exists. The implementer therefore has two duties and one prohibition.
+
+The duty of input checking is separate, and it is where the standard does permit an
+error. FIPS 203, Section 7.2, requires an encapsulation key to be checked for type and
+modulus before use, the modulus check being that
+$\operatorname{ByteEncode}_{12}(\operatorname{ByteDecode}_{12}(ek[0:384k]))$ reproduces
+the first $384k$ bytes exactly. Section 7.3 requires a ciphertext type check on length, a
+decapsulation key type check on length, and a hash check that
+$H(dk[384k:768k+32])$ equals $dk[768k+32:768k+64]$, and it requires that ciphertext
+checking be performed with every execution of ML-KEM.Decaps. These are malformed-input
+conditions, they are detectable, and reporting them is not a leak: they say that the input
+was not a ciphertext at all, not that a valid ciphertext failed to decrypt.
+
+The prohibition is on the failure flag. No API of the ML-KEM scheme exposes whether the
+implicit rejection occurred, and an implementation that adds one, whether as a return
+value, an exception, a different code path, a log line or a timing difference, has
+reintroduced the oracle the transform removed. The standard's own requirement is that the
+flag be destroyed and never returned in any form.
+
+One further point is this book's recommendation rather than a requirement of the
+standard. FIPS 203 does not say that the comparison of $c$ and $c'$ must take the same
+time in every case. An implementation that returns as soon as two bytes differ leaks the
+position of the first difference, which is information about a secret-dependent
+computation. A comparison that examines every byte of both strings regardless is the
+safer choice, and it costs nothing.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_fo_transform.pdf}
+\caption{The Fujisaki-Okamoto transform as ML-KEM applies it: a re-encryption is computed at decapsulation and compared with the received ciphertext, and a mismatch yields a pseudorandom key rather than an error.}
+\label{fig:fo-transform}
+\end{figure}
+
+\begin{commonmyths}
+\item \emph{ML-KEM reports a decryption failure.} It does not, and it must not. A
+decapsulation failure is realised as an implicit rejection: the recipient returns a
+pseudorandom key derived from a secret value and the ciphertext, and the two parties
+simply hold different keys. The standard requires that the implicit-reject flag be
+destroyed before the algorithm terminates and that it never be returned in any form.
+\item \emph{K-PKE is a public-key encryption scheme and can be used as one.} It cannot.
+FIPS 203, Section 3.3, states that K-PKE shall not be used as a stand-alone cryptographic
+scheme, and its three algorithms are not approved for use as a public-key encryption
+scheme. They exist only as subroutines of ML-KEM.
+\item \emph{A failed decapsulation is an error the caller can catch and retry.} No error
+is produced, because the design is to make the failure invisible. What the caller sees is
+a failed decryption at the symmetric layer, and that is where the detection belongs.
+\end{commonmyths}

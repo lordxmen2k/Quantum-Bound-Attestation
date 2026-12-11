@@ -1,0 +1,219 @@
+% =====================================================================
+%  Chapter 27
+% =====================================================================
+\chapter{Substitution, Omission, Replay}
+\label{ch:omission}
+
+Every scheme that claims to bind a set of things together has three classical
+enemies, and they do not attack in the same way. One replaces a bound value
+with a different value. One removes a bound value altogether. One presents a
+bundle that was valid an hour ago and is still valid now, because nothing in
+the bundle itself has expired. This chapter takes the three in turn, states
+how this protocol answers each, and is explicit about the one the original
+design missed.
+
+\section{Three attacks on a binding scheme}
+\label{sec:three-attacks}
+
+A binding scheme makes a claim of the form \emph{these values are related to
+this ciphertext}, and an attack is any way of making the claim true of
+something the parties did not intend.
+
+\emph{Substitution} replaces one of the bound values with another value of
+the adversary's choosing. The structure of the statement is preserved: the
+bundle still carries four digests, still carries a nonce, still carries a
+signature. Only the content of one slot has changed. This is the attack that
+the AEAD's associated data was introduced to defeat.
+
+\emph{Omission} removes one of the bound values from the statement. The
+structure is not preserved, and that is the point: the bundle now carries
+three digests instead of four, and the verification procedure that accepts it
+has nothing to compare the missing one against, because there is nothing
+there.
+
+\emph{Replay} presents a bundle that was valid earlier and is unchanged. No
+byte of it is forged, every check it passes it passed the first time, and
+the only property that has changed is the time at which it is presented.
+
+The three attacks differ in what they require of the defender. Substitution
+is defeated by a cryptographic mechanism, and this protocol has two of them.
+Omission is defeated by a rule about what a valid statement may contain, and
+no cryptographic mechanism supplies it, because a tag over a shorter statement
+is a perfectly good tag. Replay is defeated by state: something outside the
+bundle must remember which bundles have already been seen.
+
+\section{Substitution}
+\label{sec:substitution}
+
+Let $M$ be the manifest, and let $\mathsf{CB}(\cdot)$ denote the canonical
+byte string that the implementation derives from it. The protocol places the
+canonical bytes in two places at once. They are the AEAD's associated data,
+and they are the message that the signer signs:
+$$\AAD = \mathsf{CB}(M),
+\qquad
+\sigma = \sign\bigl(\mathsf{CB}(M),\ \sk\bigr).$$
+Both expressions are computed from the same object, so any change to the
+manifest reaches both. The four component digests, the algorithm
+identifiers, the origin, the nonce and the expiry are all members of $M$, so
+any change to any of them changes $\mathsf{CB}(M)$.
+
+The AEAD's use of the associated data is defined in NIST SP 800-38D. The
+authentication tag is computed over the associated data and the ciphertext
+together, and not over the ciphertext alone: with $A$ the associated data,
+$C$ the ciphertext, $\ell_A$ and $\ell_C$ the 64-bit encodings of their
+lengths, and $u$ and $v$ the padding that brings each of them to a block
+boundary, Section 6.5 computes
+$$S = \operatorname{GHASH}_H\bigl(A \,\|\, 0^{v} \,\|\, C \,\|\, 0^{u} \,\|\, \ell_A \,\|\, \ell_C\bigr),
+\qquad
+T = \operatorname{MSB}_t\bigl(\operatorname{GCTR}_K(J_0, S)\bigr).$$
+Changing the associated data changes $S$, changes the tag, and makes the
+open fail at the tag comparison.
+
+Two independent mechanisms thus detect a substitution. In the reference
+implementation the signature is checked first, so a changed digest is
+usually reported as \code{SIGNATURE INVALID} and the verifier stops before
+it reaches the AEAD. The second mechanism is not redundant, and the
+adversarial review showed why. The reviewer re-signed a tampered manifest
+with the legitimate signer's own key: the signature was valid, the bundle
+was still rejected, and it was the AEAD that rejected it. A signer is not
+always the party that wants a substitution to be caught, and the mechanism
+that catches it should not depend on the signer's cooperation.
+
+The ciphertext is covered twice as well. Its digest is a member of $M$, so
+the signature commits to it, and the tag covers it directly. Replacing the
+ciphertext with another ciphertext, with random bytes, or with a truncated
+tag is rejected by the ciphertext digest comparison.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_omission.pdf}
+\caption{Omission: a bundle in which one component is absent, and the
+verifier that accepts it because it checked only what was present.}
+\label{fig:omission}
+\end{figure}
+
+\section{Omission: the attack the design missed}
+\label{sec:omission-attack}
+
+The first version of the protocol treated the software digest and the model
+digest as optional members of the manifest. Sealing wrote a digest under the
+key \code{software} if the caller supplied one, and a digest under the key
+\code{model} if the caller supplied one, and wrote neither otherwise.
+Verification never asked whether either was there. The consequence was that
+the AEAD bound \emph{whatever was present}: a manifest carrying only the
+origin and the payload digest produced a valid tag, and a verifier that
+checked only what it found accepted a bundle that had dropped a component
+altogether.
+
+The logical difference between the two attacks is worth stating precisely,
+because the fix for one does not repair the other. Let $M$ now denote the
+set of components a manifest carries, and let $R$ be the set the deployment
+requires. Binding is the statement
+$$c \in M \;\Rightarrow\; c \text{ is authenticated},$$
+and presence is the statement
+$$c \in R \;\Rightarrow\; c \in M.$$
+The first says that what is there cannot be changed. The second says that
+what ought to be there is there. A protocol can satisfy the first and fail
+the second, and this one did: every digest that was present was perfectly
+bound, and the absence of a digest was not a bound fact about anything. The
+fix for omission is therefore not a stronger binding. It is to require the
+components to be present rather than to require them to be bound.
+
+The reference implementation now takes the required set as a parameter of both
+operations. Sealing refuses to produce a manifest that omits a required
+component, and verification refuses to accept one, with the error
+\code{MISSING BINDING: the manifest omits required subject(s)}. Which
+components are required is a policy input rather than a constant: a
+deployment that ships no model should ask for the software alone, and the
+protocol does not second-guess that choice. What it no longer permits is a
+bundle that quietly omits what the deployment asked for.
+
+The same failure reappeared one layer out. The in-toto export wrote only the
+software and the model into the statement, so a manifest that bound a third
+subject was exported without it: the export under-reported the binding by
+omission, in a document whose whole purpose was to report the binding.
+
+\section{Replay}
+\label{sec:replay}
+
+A replayed bundle is not a forgery. Every byte of it is authentic, the
+signature verifies over exactly the bytes it was issued for, and the tag
+verifies over exactly the associated data it was sealed with. Nothing in the
+bundle expires by itself: the expiry is a field, and a field is enforced by
+the verifier, not by the artefact. A verifier that presents the same bundle
+twice, in the same second or in different seconds, performs the same
+computation twice and reaches the same answer.
+
+Replay is therefore defeated by state, and the state in this protocol is the
+nonce ledger. The manifest carries a 32-byte nonce, drawn at random and
+signed; the ledger is the set of nonces the verifier has already accepted.
+Verification consults the set before it accepts a bundle and adds the nonce
+to it afterwards, and a nonce that is already in the set is refused with
+\code{REPLAY: nonce already used}. The ledger is persisted to a file, one
+nonce per line, so that it survives across runs of the verifier.
+
+Because the nonce is 32 bytes of fresh randomness, the ledger does not need
+to be a list of everything ever issued: it grows with the number of bundles
+the verifier has accepted, and the chance that a new bundle collides with an
+old one is negligible. What the ledger buys is not uniqueness, which the
+nonce already has; it is the memory that the bundle itself cannot carry.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_replay.pdf}
+\caption{Replay: the same bundle presented twice, and the nonce ledger that
+makes the second presentation detectable.}
+\label{fig:replay}
+\end{figure}
+
+\section{Two choices that are not free}
+\label{sec:two-choices}
+
+Replay protection in this protocol is a mechanism, not a property. Two
+decisions about it cost something, and the adversarial review found both.
+
+The first is that the ledger is opt-in. The verification routine accepts a
+ledger as an argument, and a caller that passes none gets no replay
+protection at all: the review verified the same bundle three times in
+succession with no ledger and every attempt returned \code{VERIFIED}. This
+is not a defect in the protocol; it is a decision about who is responsible
+for freshness. A protocol that cannot decide whether a bundle is fresh must
+leave that decision to the deployment, and the deployment must then make it.
+The cost of leaving it open is that the default posture is the insecure one,
+which is why the ledger's absence is a line in the verification report
+rather than an implicit assumption.
+
+The second is that the nonce must be recorded only after the bundle has been
+validated. The reference implementation comments on its own ordering: record
+only after every check has passed, so a corrupted bundle cannot burn a
+legitimate nonce. The review found a path in which that comment was false.
+The artefact comparison ran after the nonce had already been recorded, so a
+verifier handed a wrong local model file recorded the nonce, and the
+legitimate bundle was thereafter rejected as a replay. An adversary who can
+present a bundle can therefore \emph{deny} a legitimate bundle by presenting
+garbage that carries its nonce.
+
+The corrected order is the one the implementation now follows: check the
+signature, check the expiry and the issue time against the clock, consult
+the ledger, compare the ciphertext digest, open the AEAD, compare the signed
+digests against the local artefacts, and only then record the nonce. Two
+residuals remain, and the review recorded them. The ledger is per-verifier,
+so a bundle replayed to a different verifier is not detected by it. And the
+check and the record are not atomic, so two verifiers that consult the same
+ledger concurrently can both pass the check before either records; a
+single-writer ledger, or an atomic insert-if-absent, closes that window.
+
+\begin{keytakeaways}
+\item Substitution, omission and replay are different attacks, and they need
+different defences: a cryptographic mechanism, a rule about content, and
+state.
+\item Binding says that a present value cannot change. Presence says that a
+required value must be there. The second does not follow from the first, and
+the fix for omission is to require presence.
+\item A replayed bundle is authentic. Only a ledger remembers that a bundle
+has already been seen, because nothing inside a bundle expires by itself.
+\item The ledger is opt-in, and the protocol does not make the deployment
+choose it by default.
+\item The nonce is recorded last, after every other check has passed, or an
+adversary can burn a legitimate nonce by presenting garbage.
+\end{keytakeaways}

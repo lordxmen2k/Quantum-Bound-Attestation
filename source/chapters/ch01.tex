@@ -1,0 +1,217 @@
+% =====================================================================
+%  Chapter 1 -- Part I
+% =====================================================================
+\part{The Problem of Provenance}
+\chapter{Four Things That Must Travel Together}
+\label{ch:four-things}
+
+A deployment of a machine-learning system produces four artefacts, and a
+verifier is usually asked to accept all four at once. There is a signed build of
+the software that will run. There is a signed model file that will be loaded.
+There is an origin --- a host, a tenant, a session --- from which the request
+arrived. And there is a payload: the request itself, or the response, encrypted
+to a key the verifier will later possess.
+
+Each of the four is individually checkable. The software has a signature over its
+digest, so a verifier can ask whether the bytes on disk are the bytes that were
+signed. The model has a signature over its digest, so the same question can be
+asked of it. The origin is a claim in a message the verifier can authenticate.
+The payload is sealed under a key the verifier can open. On that reading nothing
+is missing, and a protocol that simply ships the four artefacts alongside one
+another appears to be sufficient.
+
+It is not sufficient, and the gap is small enough to miss. Each of the four
+checks is a statement about one artefact. Nothing in that collection of
+statements connects the software to the model, the model to the origin, or the
+origin to the payload. An adversary who holds genuine signatures over genuine
+artefacts --- which is the normal state of affairs, since these artefacts are
+distributed --- can present the signature of one software build beside the
+signature of another model, provided the verifier never asked whether the two
+were meant for each other. The individual statements remain true. The
+conjunction is a lie.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_four_bindings.pdf}
+\caption{The four bindings. A signed software artefact, a signed model, a
+transaction origin and an encrypted payload each contribute one digest, and the
+four digests are bound into a single unit that a verifier either accepts or
+rejects.}
+\label{fig:four-bindings}
+\end{figure}
+
+The requirement this book calls \emph{four-way binding} is therefore not that
+each component be authentic. It is that the verifier must be unable to accept a
+bundle in which any one component has been exchanged for one that was valid in a
+different combination. Formally, let a bundle be a tuple
+$B = (S, M, O, D)$ of the four digests, and let $\mathcal{A}$ be the set of
+bundles the verifier will accept. Binding requires that for any accepted bundle
+$B$ and any component $X \in \{S, M, O, D\}$ and any $X' \neq X$, the tuple
+$B[X \mapsto X']$ is not accepted. The substitution changes one component and
+leaves the other three alone; it must not produce an acceptable bundle.
+
+\begin{theorem}[Four-way binding]
+\label{thm:four-way-binding}
+Let $\aead = (\enc, \dec)$ be a secure AEAD with associated data, let
+$K_{\enc}$ be derived from a key-establishment secret and a context nonce, and
+let the associated data be the canonical encoding of the manifest header, with
+the digest of the ciphertext carried under the signature. If the bundle is
+accepted only when the signature verifies over the manifest, the required
+components are present, and the AEAD tag verifies over that header, then for
+any accepted bundle $B$ and any component $X$, the bundle $B[X \mapsto X']$ is
+rejected for every $X' \neq X$, except with probability bounded by the sum of
+the signature's unforgeability advantage and the AEAD's forgery advantage.
+\end{theorem}
+
+\begin{proof}
+The verifier recomputes the canonical manifest header bytes from the bundle
+it was handed, and opens the ciphertext under $K_{\enc}$ with those bytes as
+the associated data. Acceptance requires that the recomputed tag equal the tag
+carried in the bundle. If the adversary changed one of the components that
+appear in the header, the associated data differs, and the tag check fails
+unless the adversary produced a valid tag for the new associated data.
+Producing such a tag is exactly a forgery against the AEAD, which succeeds with
+probability at most $\Adv^{\forge}_{\aead}(t)$. If the adversary changed the
+digest of the ciphertext, the header is unchanged and the signature check
+fails instead, unless the adversary also replaced the ciphertext, in which case
+the explicit digest comparison fails. In every case the bound holds, and
+because $K_{\enc}$ is independent of the four digests --- which is the subject
+of Chapter~\ref{ch:key-derivation} --- it is not weakened by the adversary's
+knowledge of them.
+\end{proof}
+
+The proof is short because the construction is short. That is the point of the
+design, and it is also the reason the design has to be stated precisely. Almost
+everything that can go wrong in a protocol of this shape goes wrong in one of
+three places: in what the key is derived from, in what exactly is authenticated,
+and in what exactly the bytes are. Chapters~\ref{ch:key-derivation} and
+\ref{ch:binding-aad} deal with the first two. Chapter~\ref{ch:canonical}
+deals with the third.
+
+The rest of this chapter sets out the problem in the terms the rest of the book
+uses. Section~\ref{sec:four-components} defines the four components precisely.
+Section~\ref{sec:why-signatures-fail} shows why four authentic components do
+not compose into one authentic tuple. Section~\ref{sec:naive-binding} states
+the binding mechanism that is usually proposed first, and identifies the flaw
+that makes it fail. Section~\ref{sec:roadmap} sets out the rest of the book.
+
+\section{The four components}
+\label{sec:four-components}
+
+\emph{The software digest $S$} is the output of a collision-resistant hash
+function over the bytes of the executable artefact that will be loaded. It is
+signed by the build authority. Its purpose is to fix the exact code that was
+reviewed, so that a verifier can compare what it is about to run against what
+was reviewed.
+
+\emph{The model digest $M$} is the same construction applied to the model
+artefact: the weights, the tokenizer, the configuration, whatever the
+deployment treats as \emph{the model}. It is signed by the model publisher, who
+is generally a different party from the build authority. Its purpose is to fix
+the exact parameter set that was evaluated and signed off.
+
+\emph{The origin $O$} is not a digest of a file. It is a claim about a runtime
+context: a tenant identifier, a host identity, a session token, a device
+attestation quote. It is authenticated by whatever mechanism the deployment
+already trusts for origin claims, and it is bound to the request rather than to a
+static artefact.
+
+\emph{The data digest $D$} is the output of a collision-resistant hash function
+over the ciphertext, not over the plaintext. It is the digest of the thing that
+travels, and it exists so that a verifier can check that the bytes it received
+are the bytes the sender sealed.
+
+The asymmetry between the first three and the fourth is deliberate and will
+matter. The software, the model and the origin are typically produced by
+different parties at different times and signed under different keys. The
+ciphertext is produced at the moment of the transaction, by the sender, and is
+sealed under a key that only the sender and the intended recipient hold.
+
+\section{Why four authentic components do not compose}
+\label{sec:why-signatures-fail}
+
+Consider the simplest possible composition: ship the four artefacts, each with
+its own signature or authentication, and let the verifier check each
+independently. The failure is not a subtle one, but it is easy to miss because
+every individual check passes.
+
+Let $\sigma_S$ be a valid signature over $S$, produced by the build authority
+over the software build $s$. Let $\sigma_M$ be a valid signature over $M$,
+produced by the model publisher over the model file $m$. Both are genuine. Now
+let an adversary who can obtain valid signatures over artefacts of their own
+choosing --- which is the ordinary situation in any system where artefacts are
+signed in the normal course of business --- present the tuple
+$(\sigma_S, \sigma_M, O, D)$ where $\sigma_S$ covers a build that was never
+reviewed against $m$, and $\sigma_M$ covers a model that was never
+benchmarked on that build. The verifier checks the signature over $S$: it
+passes. The verifier checks the signature over $M$: it passes. The verifier
+checks the origin: it passes. The verifier opens the payload: it succeeds.
+
+Nothing in that transcript is false except the claim the bundle is supposed to
+make, which is that these four things go together. The verifier has learned
+four true facts and has drawn a false conclusion, and no amount of checking the
+four facts will change that.
+
+The fix is not to distrust the signatures. The fix is to add one thing that
+relates the four, and to make that thing itself authentic. That is the whole
+of the protocol.
+
+\section{The binding mechanism that is usually proposed first}
+\label{sec:naive-binding}
+
+The mechanism proposed first, and the one this book was asked to assess, is this.
+Take the four digests. Combine them --- by hashing them together, or by hashing
+them together with a salt --- and use the result as \emph{part of the key
+schedule}. Derive the encryption key from the combination and from a key
+establishment secret. The intuition is appealing: if a digest changes, the key
+changes, and the ciphertext no longer decrypts. If a digest changes, the key
+changes, and the ciphertext no longer decrypts.
+
+The intuition is sound and the mechanism fails, and the failure is not in the
+intuition but in what a hash of public values is worth. $S$, $M$ and $D$ are
+digests of artefacts that are distributed, published, or at minimum observable
+by the party the scheme is defending against. $O$ is a claim carried in a
+message the verifier receives. All four are, to the adversary, known quantities.
+A key derived from known quantities is a known key. Chapter~\ref{ch:entropy-failure}
+makes this precise and gives the bound; the short version is that a hash of
+public inputs is a public value, and combining public values with a public salt
+produces a public value.
+
+There is a second, structural fault in the same design, which is worth naming
+now because it is the reason the scheme cannot be repaired by choosing a better
+hash or a better salt. If the key input includes the digest of the ciphertext,
+then the ciphertext depends on the key and the key depends on the ciphertext.
+No procedure can compute either one first.
+
+\section{What this book does about it}
+\label{sec:roadmap}
+
+The correction is a relocation. The four digests do not belong in the key; they
+belong in the \emph{associated data} of the authenticated encryption scheme,
+which is the part of the interface that is authenticated but not encrypted, and
+which is therefore exactly the right home for public values that must be tied to
+a ciphertext. The key comes from ML-KEM and from nothing else. The separation
+between the two is not a detail of the design; it is the design, and
+Chapter~\ref{ch:key-derivation} is devoted to it.
+
+With that relocation, the four-way binding property of
+Theorem~\ref{thm:four-way-binding} follows from the AEAD's forgery bound, and
+the property holds regardless of what the adversary knows about the digests.
+Part~III supplies the post-quantum primitives that make the key establishment
+and the signature quantum-resistant. Part~IV states the protocol in full.
+Part~V attacks it. Part~VI puts it in the shape other systems can consume, and
+Part~VII implements it.
+
+\begin{keytakeaways}
+\item Four individually authentic artefacts do not compose into one authentic
+tuple. The missing thing is a relation, and the relation must itself be
+authenticated.
+\item The requirement is not that each component be authentic but that no
+single component can be exchanged for one that was valid in a different
+combination.
+\item Binding the digests into the key schedule fails, because the digests are
+public. The digests belong in the associated data, where public values are
+authenticated without being treated as secrets.
+\item The key schedule and the associated data are different interfaces with
+different jobs. Conflating them is the error this book is about.
+\end{keytakeaways}

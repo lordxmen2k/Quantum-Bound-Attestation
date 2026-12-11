@@ -1,0 +1,146 @@
+\chapter{Security Categories and the Quantum Accounting}
+\label{ch:categories}
+
+NIST IR 8547, the final report published in October 2026, converts the post-quantum standards into a migration schedule. Before a schedule there is a scale: five categories that say how strong a primitive is meant to be, in terms an organisation can compare across algorithms. This chapter sets out that scale, the tables that place the algorithms of this book on it, the vocabulary of transition, and the arithmetic by which a protocol inherits the strength of its weakest layer.
+
+\section{The scale}
+
+IR 8547 Section 4.1 explains why the scale is categorical rather than numeric. Historically, "the security strength that an algorithm could provide was defined in terms of the amount of work (i.e., the number of operations) that is required to break the algorithm (i.e., an algorithm has $s$ bits of security strength if breaking the algorithm requires $2^{s}$ operations of some kind, where $s = 112, 128, 192$, or $256$)". For post-quantum cryptosystems, however, "there are significant uncertainties in estimating the security strengths of post-quantum cryptosystems given the difficulty of accurately predicting the performance characteristics of future quantum computers, such as their cost, speed, and memory size".
+
+Post-quantum security is therefore "described using a collection of broad security categories", and "each category is defined by a comparatively easy-to-analyze reference primitive, whose security serves as a floor for a wide variety of metrics that are deemed potentially relevant to practical security". Table 1 of the report gives the five.
+
+\begin{table}[H]
+\centering
+\caption{The five post-quantum security categories, after NIST IR 8547, Table 1. Each category is anchored to a reference primitive whose security is well understood.}
+\label{tab:categories}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{0.95in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{2.55in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{0.75in}@{}}
+\toprule
+Security category & Attack type & Example \\
+\midrule
+1 & Key search on a block cipher with a 128-bit key & AES-128 \\
+2 & Collision search on a 256-bit hash function & SHA-256 \\
+3 & Key search on a block cipher with a 192-bit key & AES-192 \\
+4 & Collision search on a 384-bit hash function & SHA3-384 \\
+5 & Key search on a block cipher with a 256-bit key & AES-256 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Categories 1, 3 and 5 are anchored to a key search on a block cipher with a 128-, 192- and 256-bit key; categories 2 and 4 to a collision search on a hash function with a 256- and a 384-bit output. The anchor is a floor, not a formula. FIPS 204 Section 4 puts the same idea in the other direction: "it is claimed that the computational resources needed to break ML-DSA are greater than or equal to the computational resources needed to break the block cipher or hash function when these computational resources are estimated using any realistic model of computation". A category says that an algorithm is not expected to fall below the cost of breaking its anchor, under any realistic model.
+
+The scale is deliberately relative. Every category is anchored to a primitive that is itself under attack, and the anchor at the top of the scale, a 256-bit block cipher, is a primitive whose quantum advantage is a square-root speedup rather than a collapse. That is one reason the scale has five rungs: there is no well-understood primitive against which to anchor a stronger claim, and a scale running past its anchors would be a scale of guesses. The categories are an instrument for comparison, not a promise about a date.
+
+\section{Where the algorithms of this book sit}
+
+IR 8547 Tables 3 and 5 place the approved post-quantum algorithms on the scale. Table~\ref{tab:category-sigs} reproduces the ML-DSA rows of Table 3 and Table~\ref{tab:category-kems} the ML-KEM rows of Table 5.
+
+\begin{table}[H]
+\centering
+\caption{Post-quantum digital signature algorithms, after NIST IR 8547, Table 3.}
+\label{tab:category-sigs}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{0.80in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{1.08in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{1.20in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{0.95in}@{}}
+\toprule
+Algorithm & Parameter set & Classical security strength & Security category \\
+\midrule
+ML-DSA & ML-DSA-44 & 128 bits & 2 (see note) \\
+ML-DSA & ML-DSA-65 & 192 bits & 3 \\
+ML-DSA & ML-DSA-87 & 256 bits & 5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Post-quantum key-establishment schemes, after NIST IR 8547, Table 5.}
+\label{tab:category-kems}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{0.80in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{1.08in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{1.20in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{0.95in}@{}}
+\toprule
+Scheme & Parameter set & Classical security strength & Security category \\
+\midrule
+ML-KEM & ML-KEM-512 & 128 bits & 1 \\
+ML-KEM & ML-KEM-768 & 192 bits & 3 \\
+ML-KEM & ML-KEM-1024 & 256 bits & 5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The signature table carries a note that a reader of ML-DSA must not miss: "The security category for ML-DSA-44 is reduced to category 1 if an approved RBG with less than 192 bits of security is used." The same table also lists the SLH-DSA parameter sets and the stateful hash-based schemes, and it assigns category 1 to the SLH-DSA 128f sets.
+
+For key establishment, the report's own recommendation is the middle choice: "NIST recommends using ML-KEM-768 as the default parameter set, as it provides a large security margin at a reasonable performance cost."
+
+\section{The symmetric layer}
+
+The symmetric side of a protocol is placed by its classical strength. IR 8547 Section 4.1.3 states that "all NIST-approved symmetric primitives that provide at least 128 bits of classical security are believed to meet the requirements of at least Category 1 security within the system of five security strength categories for evaluating parameter sets in the NIST PQC standardization process", and gives the reason: symmetric standards are "significantly less vulnerable to known quantum attacks than the public-key cryptography standards". For AES, Table 6 of the report gives AES-128 at category 1, AES-192 at category 3 and AES-256 at category 5.
+
+The protocol of this book encrypts with AES-256 in GCM mode. GCM is a mode of operation, not a primitive: its confidentiality is AES-256's, and its authentication is a polynomial evaluation in a field of characteristic two, keyed by the block cipher, with a 128-bit tag. The approved-AEAD table of the report, Table 7, lists only Ascon-AEAD128, at category 1, so the category of AES-256-GCM is not stated outright; it follows from the components. The bulk encryption is a category 5 operation, because the block cipher is category 5. The authentication tag is 128 bits wide, a tag length that SP 800-38D leaves unconstrained: its Tables 1 and 2 bound the input lengths only for the shorter tags.
+
+The digest layer needs a distinction the block-cipher layer does not. A hash function has two strengths, and Table 8 of the report separates them: collision strength, which is what an adversary needs to find two messages with the same digest, and preimage strength, which is what an adversary needs to find a message with a given digest. SHA-384, the digest this protocol uses, is category 4 for collision resistance, with a classical collision strength of 192 bits, and category 5 for preimage resistance, with 384 bits. The category that matters for a given use is the one that use demands.
+
+Note what is not being claimed: the symmetric layer is placed at category 5 because AES-256 has a 256-bit key, not because a symmetric primitive resists a quantum computer indefinitely.
+
+\section{The vocabulary of transition}
+
+Four words carry the whole of the transition, and IR 8547 inherits them from SP 800-131A.
+
+\begin{description}
+\item[acceptable] The algorithm and key length or strength in a FIPS or SP "are approved for use in accordance with any associated guidance".
+\item[deprecated] The algorithm and key length or strength "may be used, but there is some security risk. The data owner must examine this risk potential and decide whether to continue to use a deprecated algorithm or key length".
+\item[disallowed] The algorithm, key length or strength, parameter set or scheme "is no longer allowed for the stated purpose".
+\item[legacy use] The algorithm, scheme or parameter set "may only be used to process already protected information (e.g., to decrypt ciphertext data or to verify a digital signature)".
+\end{description}
+
+The last of the four catches people out. Legacy use is not a way to keep applying a new algorithm to old data; it is permission to continue reading and verifying what was protected before the deadline, and nothing more. It is the status that lets a system decrypt an archive encrypted under a now-deprecated scheme, while forbidding the system from encrypting anything new that way.
+
+The four words are not interchangeable, and each carries a different obligation. An acceptable algorithm carries no obligation beyond the guidance attached to it. A deprecated one carries an obligation on the data owner, who must examine the risk and decide. A disallowed one carries none: it may not be used for the stated purpose at all, and the only thing that survives of it is the legacy use of what it already protected.
+
+\section{The schedule}
+
+The final IR 8547, published on 27 October 2026, states the schedule in one sentence: "NIST will deprecate quantum-vulnerable public-key cryptography after 2030 and disallow its use under NIST standards and guidelines after 2035." The window between the two dates "accommodates lower-risk systems and applications with legacy constraints while full migration concludes", and it "does not alter the earlier deadlines that apply to high value assets, high impact systems, and other high-sensitivity federal systems under EO 14412 and OMB M-26-15". National Security Memorandum 10 remains the overall target of 2035.
+
+The urgency behind the schedule is a threat that is already present rather than a hypothetical one. Section 2 of the report records that encrypted data remains at risk because of the "harvest now, decrypt later" threat, in which adversaries collect encrypted data now with the goal of decrypting it once quantum technology matures. Because sensitive data often retains its value for many years, the exposure created today is an exposure that outlives the transition.
+
+Those earlier deadlines are the operative ones for the most sensitive systems. Executive Order 14412 provides the policy framework, and OMB Memorandum M-26-15, "Execution of the Migration to Post-Quantum Cryptography", directs a risk-prioritised migration that mitigates as much quantum risk as feasible by 31 December 2030. Under that guidance, federal agencies must transition high value assets and high impact systems to post-quantum cryptography for key establishment by 31 December 2030 and for digital signatures by 31 December 2031. Agencies are also required by Executive Order 14306 and OMB M-26-15 to support TLS version 1.3 no later than 2 January 2030.
+
+The report also revises an older projection. SP 800-57 Part 1 had projected that NIST would disallow public-key schemes that provide 112 bits of security on 1 January 2031. IR 8547 Section 4.1.1 replaces that with the deprecate-after-2030 and disallow-after-2035 rule, because the migration to quantum-resistant algorithms has to finish inside that window. The reason the public-key schemes are being retired at all is stated in Section 2 of the report: ECDSA, EdDSA and RSA "are vulnerable to Shor's Algorithm on a cryptanalytically relevant quantum computer".
+
+\section{The protocol on the scale}
+
+Put the protocol of this book on the scale.
+
+\begin{table}[H]
+\centering
+\caption{The layers of this book's protocol, with the post-quantum security category each one occupies.}
+\label{tab:protocol-layers}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{1.5in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{2.0in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{0.75in}@{}}
+\toprule
+Layer & Primitive & Security category \\
+\midrule
+Key establishment & ML-KEM-768 & 3 \\
+Manifest signature & ML-DSA-65 & 3 \\
+Bulk encryption & AES-256-GCM & 5 \\
+Digests & SHA-384 & 4 (collision), 5 (preimage) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The consequence is that the symmetric layer is not the weak one. An attacker who breaks the protocol does not have to break AES-256 at all, because the key establishment and the manifest signature both sit two categories lower. Upgrading the bulk encryption to a longer key would not move the protocol above category 3; it would add cost and buy nothing. The only way to raise the protocol's category is to change the lattice layer, to ML-KEM-1024 and ML-DSA-87, which raises the ciphertext from 1088 to 1568 bytes, the signature from 3309 to 4627 bytes and the private key from 4032 to 4896 bytes.
+
+Two things about the quantum accounting are worth keeping in view. First, the categories are not a prediction of an adversary's capability: they do not say how many logical qubits an attack would need or how long it would take, and IR 8547 is explicit that the performance of future quantum computers cannot be predicted accurately. Second, the symmetric side is left with a margin rather than an exact figure. The quantum advantage against a block cipher is a square-root search, so a 256-bit key search leaves an adversary with the work of a 128-bit key search. This book states that as background reasoning rather than as a NIST claim, because IR 8547 places symmetric primitives by their classical security strength and describes them as "significantly less vulnerable to known quantum attacks than the public-key cryptography standards".
+
+The categories are therefore best read as a planning instrument. They answer the question an architect actually has to answer: is this component, and the protocol built from it, at least as hard to break as the primitives the organisation already relies on?
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_categories.pdf}
+\caption{The five NIST post-quantum security categories, the algorithms that anchor them, and where ML-KEM-768, ML-DSA-65 and AES-256 fall.}
+\label{fig:categories}
+\end{figure}
+
+\begin{keytakeaways}
+\item NIST IR 8547 defines five post-quantum security categories. Categories 1, 3 and 5 are anchored to a key search on a block cipher with a 128-, 192- and 256-bit key; categories 2 and 4 to a collision search on a 256- and 384-bit hash function. The anchor is a floor on the cost of an attack, not a formula.
+\item The approved post-quantum algorithms sit at ML-KEM-512, 768 and 1024 in categories 1, 3 and 5, and at ML-DSA-44, 65 and 87 in categories 2, 3 and 5, with ML-DSA-44 reduced to category 1 if it is used with a random bit generator below 192 bits of security strength.
+\item All NIST-approved symmetric primitives with at least 128 bits of classical security meet at least category 1. AES-256 is category 5, and AES-256-GCM inherits that from its block cipher.
+\item The vocabulary of transition is acceptable, deprecated, disallowed and legacy use. Legacy use permits only the processing of already protected information.
+\item The final IR 8547 deprecates quantum-vulnerable public-key cryptography after 2030 and disallows it after 2035, with the earlier EO 14412 and OMB M-26-15 deadlines of 31 December 2030 for key establishment, 31 December 2031 for digital signatures and 2 January 2030 for TLS 1.3.
+\item This protocol pairs ML-KEM-768 and ML-DSA-65 at category 3 with AES-256 at category 5. The symmetric layer is not the weak one, and the protocol's overall strength is bounded by the lattice layer.
+\end{keytakeaways}

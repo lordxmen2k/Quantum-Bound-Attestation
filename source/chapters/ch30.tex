@@ -1,0 +1,204 @@
+% =====================================================================
+%  Chapter 30
+% =====================================================================
+\chapter{What the Protocol Does Not Cover}
+\label{ch:not-covered}
+
+Four things are missing, and it is better to say so plainly than to let a
+reader discover them in production. A compromised signing key cannot be
+withdrawn. A verifier cannot learn that a bundle was withheld, or that a
+second bundle was issued under the same key. The software and the model are
+bound into the manifest, but neither is signed by its own authority. And
+the protocol, which binds four components together, does not decide whether
+the combination is one that should be admitted at all.
+
+None of these is a defect in what is specified. They are gaps in the
+specification, gaps the design review had already listed, and the
+adversarial review recorded the largest of them as a finding that is not a
+bug. The point of this chapter is to state each gap, to say what closing it
+would cost, and to be exact about the fact that closing it is not this
+protocol's job.
+
+\section{No revocation}
+\label{sec:no-revocation}
+
+The trust anchor in this protocol is a pinned public key. The verifier
+decides, once, which signer it believes, and from then on every bundle that
+carries a valid signature under that key is accepted until the bundle
+expires. If the signing key is compromised, there is no mechanism that says
+so. The key cannot be withdrawn, rotated or marked stale, and every bundle
+signed before the compromise remains valid until the moment it expires.
+
+The expiry field bounds the damage of one forged bundle and not the damage
+of a stolen key. A forger who holds the key does not replay an old bundle;
+it mints a new one, with a fresh nonce, a fresh issue time and a fresh
+expiry an hour away, and that bundle is as good as any other. The one-hour
+default is therefore not a mitigation for a compromised key. It is a
+mitigation for a bundle that was stolen, and the difference between the two
+is the difference between losing a document and losing the ability to
+produce documents.
+
+Closing the gap requires a key lifecycle, and a key lifecycle is a
+protocol of its own. The shape of it is known: a trust anchor that is a
+chain rather than a single key, with its own expiry and its own rotation
+rules; signed key-state information that the verifier must fetch and check
+before trusting a key; and attesting keys with a short lifetime, so that the
+exposure of a compromised key is bounded by a number rather than open-ended.
+The verification routine would then consult the key state before it consults
+the signature, and a key marked revoked would fail there.
+
+\section{No transparency log}
+\label{sec:no-transparency-log}
+
+A verifier in this protocol learns about a bundle when somebody hands it one.
+It has no way to learn that a bundle was issued and withheld, that a second
+bundle was issued under the same key, or that the two disagree. The
+protocol speaks about attestations that are presented; it says nothing about
+attestations that exist. Equivocation --- signing two different manifests
+under one key --- is undetectable, because each of the two bundles is
+individually valid and the verifier never sees both.
+
+A transparency log would change that. The manifest digest is anchored in an
+append-only log, the log returns an inclusion proof, and the verifier
+checks that proof when it checks the bundle. Two properties follow. The
+verifier can require that the bundle it is checking was published, which
+means that an issuer cannot hand out attestations selectively without that
+selectivity becoming visible. And the log can publish consistency proofs,
+which let a verifier detect a log that has withheld entries or shown two
+different views to two different verifiers.
+
+The log would also remove one dependency from the clock. A log entry carries
+a timestamp from the log's infrastructure rather than from the verifier's
+host, and that timestamp is one the verifier can check against a published
+tree rather than against a local clock it does not control. This is the
+same problem the previous chapter reached from a different direction, and
+the standard answer to both is the same: an external, append-only witness
+for something the protocol cannot decide by itself.
+
+\section{No per-component signatures}
+\label{sec:no-per-component-signatures}
+
+The software digest and the model digest are bound into the manifest, and
+the manifest is signed once, by the manifest's signer. The consequence is
+that the manifest's signer vouches for the combination rather than for each
+part: there is one signature over one object, and it says that these two
+digests and this origin and this ciphertext travel together. It does not say
+that the software authority approved the software, or that the model
+authority approved the model, because no such signature exists to check.
+
+A deployment that needs the two authorities to be separately accountable
+cannot have that with this shape. If the model authority discovers a
+poisoned model and withdraws it, the manifest signature does not change; the
+withdrawal has nothing to attach itself to. The same is true of a burned
+software signing key: the bundle that carries its digest continues to
+verify. The review recorded this as a design gap rather than a bug, and the
+design review had already asked for the other shape: sign the software and
+the model separately under their own keys, so that each can be revoked
+independently and each has its own trust anchor, then sign the manifest
+with a third key that asserts the combination.
+
+The shape of the fix is specific. Each subject entry carries its own
+signature and a key identifier that says which authority made it. The
+manifest references those signatures rather than replacing them, so that a
+verifier can check the manifest and then check each component against the
+anchor it trusts for that component. The cost is three signatures per
+bundle instead of one, and a manifest format that carries component
+signatures, and the benefit is that the accountability of the parts survives
+the compromise of any one of them.
+
+\section{No policy}
+\label{sec:no-policy}
+
+The protocol binds; it does not decide. It can say that these four things
+travel together, and that nobody altered them in transit. It cannot say
+that this version of the software may run, that this model may be deployed,
+that this signer is authorised for this tenant, or that the origin claim is
+true of the machine the bundle came from.
+
+The origin is the sharpest instance. The manifest carries an origin string
+that the signer asserts, and the signature makes the assertion durable. But
+a digest of an origin string, and a signature over one, prove that somebody
+wrote that string; they prove nothing about who holds the origin or where
+the computation ran. An origin that is meant to be more than a label needs
+attestation evidence: a hardware quote from a platform that the relying
+party already trusts, or an identity token issued by the deployment's own
+identity system. The protocol can carry such evidence as a subject and
+bind it exactly as it binds the other three, but it cannot manufacture it.
+
+Policy has to live somewhere, and the natural place is after verification
+and before the decision to act. The verified manifest is the evidence; a
+policy is a predicate over that evidence whose output is a decision. The
+algorithm identifiers in the manifest are what such a predicate keys on, and
+they are signed, which is what makes them usable as policy input. The
+migration timeline is the obvious example: NIST IR 8547, the final report of
+October 2026, states that quantum-vulnerable public-key cryptography is
+deprecated after 2030 and disallowed under NIST standards and guidelines
+after 2035, and carries the earlier deadlines set by Executive Order 14412
+and OMB Memorandum M-26-15, which require key establishment by 31 December
+2030 and digital signatures by 31 December 2031. Whether a bundle is
+acceptable in a given year is a policy question with a date attached, and
+the protocol supplies the evidence that the policy is written against:
+ML-KEM-768 and ML-DSA-65 both sit in security category 3 in the tables of
+that report.
+
+\section{What the four gaps have in common}
+\label{sec:what-the-gaps-have-in-common}
+
+Each of the four gaps is about information that does not live in the bundle.
+Revocation needs a key-status service. Transparency needs an append-only
+log. Per-component signatures need another signer. Policy needs a decision
+function and the authority to run it. None of them can be closed by adding
+a field to the manifest, because each of them is a question about the
+world outside the bundle: is this key still good, does this attestation
+exist, who vouched for this component, and should this combination be
+admitted at all.
+
+This is why the review recorded the largest of these gaps as a finding that
+is not a bug. The protocol was specified to bind four components into one
+verifiable unit, and it does that. The features listed above are
+lifecycle services, and they are the subject of other specifications, which
+compose with a binding scheme rather than being absorbed into it. The
+useful question for a deployment is not whether the protocol has these
+features, because it does not and was not asked to, but whether the
+deployment has the services that supply them --- and whether it has them
+before the first key is compromised, because that is the only time they are
+cheap.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_gap_bridge.pdf}
+\caption{The four gaps in the protocol, and the mechanism that closes each.}
+\label{fig:gap-bridge}
+\end{figure}
+
+\begin{commonmyths}
+\item \textbf{The protocol is insecure because it has no revocation.}
+Revocation is a key-lifecycle service, and the protocol was specified as a
+binding scheme. What the protocol does provide is the expiry field, which
+bounds the value of a bundle that was copied, and the algorithm identifiers,
+which a policy can key on.
+\item \textbf{A signature over the manifest accounts for the software and the
+model.} It accounts for the combination. Separate accountability needs
+separate signatures, and the design review said so before the review found
+it.
+\item \textbf{The origin is verified because it is signed.} It is asserted.
+An origin that must mean something needs evidence from something else.
+\item \textbf{Adding a field to the manifest would close these gaps.} The
+gaps are about the world outside the manifest: what other parties know,
+publish and decide.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item Four things are missing: revocation, transparency, per-component
+signatures and policy. All four are gaps in the specification, and none is
+a defect in the implementation.
+\item Without revocation, a compromised signing key mints fresh valid
+bundles indefinitely; the expiry field bounds a stolen bundle, not a stolen
+key.
+\item Without transparency, the protocol says nothing about attestations
+that exist but are not presented, and equivocation goes undetected.
+\item Without per-component signatures, the manifest's signer vouches for
+the combination and for nothing else, and no component can be withdrawn.
+\item The protocol binds and does not decide. A policy over the verified
+manifest is what turns evidence into an admission.
+\end{keytakeaways}

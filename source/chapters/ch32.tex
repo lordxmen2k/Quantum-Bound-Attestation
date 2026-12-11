@@ -1,0 +1,238 @@
+% =====================================================================
+%  Chapter 32
+% =====================================================================
+\chapter{The DSSE Envelope and Pre-Authentication Encoding}
+\label{ch:dsse}
+
+The export described in the previous chapter is a JSON document, and a JSON
+document is not something a signature algorithm can sign. What a signature
+algorithm signs is a byte string, and the question this chapter answers is
+which byte string. Get it wrong and nothing breaks loudly: a verifier that
+reconstructs a different byte string from the signer's simply reports that the
+signature is invalid, and the two parties spend an afternoon disagreeing about
+whose library is wrong.
+
+\section{The problem the envelope solves}
+\label{sec:dsse-problem}
+
+The difficulty is not the signature. It is that the thing being signed is a
+structure which contains both the payload and a description of the payload.
+The envelope has a field for the payload and a field for the payload's type,
+and a naive implementation has two plausible choices of what to sign: the
+whole envelope, or the payload inside it. The two are not the same bytes, and
+nothing in the structure says which one was signed. A second implementation,
+written for a different ecosystem, makes the other choice, and the two
+implementations do not interoperate. Worse, the payload and its description
+can be moved across a boundary that no parser marks: a JSON object that
+carries a field called \code{payload} and a field called \code{payloadType}
+can be read as one object with two fields or as a signed payload with an
+attached type, and the two readings produce the same bytes and different
+meanings.
+
+This is the parsing-differential class of bug that the canonicalisation work
+in this book has been about throughout. A signature is a statement about bytes,
+and bytes have no structure until an agreement says how to find the
+boundaries. The agreement here is called the \emph{pre-authentication
+encoding}, and it exists to leave no room for a second reading.
+
+\section{The three fields}
+\label{sec:dsse-fields}
+
+The envelope is specified by the Secure Systems Lab in the repository
+\code{secure-systems-lab/dsse}. Its JSON form has three fields:
+
+\begin{codeblock}
+{
+  "payload": "<Base64(SERIALIZED_BODY)>",
+  "payloadType": "<PAYLOAD_TYPE>",
+  "signatures": [{
+    "keyid": "<KEYID>",
+    "sig": "<Base64(SIGNATURE)>"
+  }]
+}
+\end{codeblock}
+
+The payload is the serialised body, carried as base64 so that the envelope is
+a text document and the body need not be. The payload type is the name of the
+body's format, and it is the field that tells a consumer how to interpret the
+bytes once they are recovered. The signatures array carries one entry per
+signer, each with a signature and an optional key identifier.
+
+The parsing rules are stated in the same terms the rest of this book uses for
+canonical encodings. The fields \code{payload}, \code{payloadType} and
+\code{sig} are required and must be set even if empty. The field
+\code{keyid} is optional, and an unset field must be treated the same as a
+set-but-empty one. Consumers must ignore unrecognised fields. The rule about
+ignoring is the same rule the in-toto Statement carries, and it has the same
+purpose: a consumer that meets an extension it does not understand must
+neither fail nor assume the best.
+
+\section{The pre-authentication encoding}
+\label{sec:dsse-pae}
+
+The encoding is defined in the specification's protocol document, and it is
+given exactly as follows:
+
+\begin{codeblock}
+PAE(type, body) = "DSSEv1" + SP + LEN(type) + SP + type + SP + LEN(body) + SP + body
+SP              = ASCII space [0x20]
+"DSSEv1"        = ASCII [0x44, 0x53, 0x53, 0x45, 0x76, 0x31]
+LEN(s)          = ASCII decimal encoding of the byte length of s, with no leading zeros
+\end{codeblock}
+
+Every \code{+} in that line is a concatenation, and the result is a byte
+string. The three constants are fixed: a space is one byte with the value
+0x20, the literal \code{DSSEv1} is the six bytes with the values
+0x44, 0x53, 0x53, 0x45, 0x76, 0x31, and a length is written in ASCII decimal
+with no leading zeros, so that the encoding of a length is itself unique.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_dsse_pae.pdf}
+\caption{The pre-authentication encoding: the payload type and the payload are
+length-prefixed and joined, and that byte string is what the signature covers.}
+\label{fig:dsse-pae}
+\end{figure}
+
+A worked example makes the shape concrete. Let the payload type be
+\code{application/vnd.in-toto+json}, which is twenty-eight bytes, and let the
+payload be one thousand and twenty-four bytes. The encoding is the byte
+string that begins
+
+\begin{codeblock}
+DSSEv1 28 application/vnd.in-toto+json 1024 <the 1024 payload bytes>
+\end{codeblock}
+
+and ends with the payload. The type is the type's UTF-8 encoding and the two
+lengths are byte lengths, so a type containing a non-ASCII character is
+measured in bytes and not in characters.
+
+\section{Why the length prefixes are not decoration}
+\label{sec:dsse-lengths}
+
+Suppose the encoding were \code{"DSSEv1" + SP + type + SP + body}, with no
+lengths. Then the boundary between the type and the body would be a matter of
+convention rather than of arithmetic, and two different pairs could produce the
+same signed bytes. Take the type \code{a b} and the body \code{c}; take
+instead the type \code{a} and the body \code{b c}. Both produce the byte
+string \code{DSSEv1 a b c}. One signature verifies under two readings, and a
+verifier that reconstructs the encoding with the other reading has verified a
+payload it did not mean to accept and a type it did not mean to accept, under
+a signature that was made for the first pair.
+
+The length prefixes remove that possibility by making the encoding injective.
+From an encoded string, the first length says how many bytes of type follow,
+the second says how many bytes of body follow, and the split is recovered
+arithmetically rather than guessed. Nothing is left to a parser's discretion,
+which is exactly the property that the canonical JSON rules of RFC 8785
+provide for the body inside it: RFC 8785, Section 3.2.3 fixes the order of
+object properties and forbids any change to array order, and Section 3.1
+requires that a JSON object not exhibit duplicate property names, because a
+duplicate name is a second boundary the parser chooses for itself.
+
+So the envelope is protected in two nested layers. The body is canonicalised so
+that two encoders of the same content produce the same bytes; the envelope
+around it is length-delimited so that two readers of the same envelope agree
+on which bytes are the body. A protocol that canonicalises the payload and
+then signs an ambiguous framing of it has gained nothing from the
+canonicalisation.
+
+\section{What the signature covers}
+\label{sec:dsse-signature}
+
+The specification defines the signature as
+
+\begin{codeblock}
+SIGNATURE = Sign(PAE(UTF8(PAYLOAD_TYPE), SERIALIZED_BODY))
+\end{codeblock}
+
+The signature is therefore over the pre-authentication encoding, and not over
+the payload bytes and not over the envelope. A verifier must reconstruct the
+encoding before it verifies anything: decode the base64 payload, take the
+payload type as a string, UTF-8 encode it, compute the two byte lengths, and
+concatenate in the order the specification gives. An implementation that
+verifies the payload alone is verifying a different byte string from the one
+the specification defines, and it will fail against a conforming signer for
+reasons that look like a bug in the signature algorithm.
+
+In this protocol the payload is the canonical JSON of the Statement, produced
+under RFC 8785, and the signature is ML-DSA-65 over the pre-authentication
+encoding. Two consequences follow. The exporter must compute the encoding from
+the canonical bytes it is about to carry, not from a re-serialisation of a
+parsed object; and a verifier that parses the payload and re-serialises it
+must recover the same bytes, which is what the canonicalisation rules are for.
+The reference implementation also rejects a JSON text that contains a duplicate
+object key, which the RFC 8785 input rules forbid and which a permissive
+parser would silently resolve in its own favour, keeping the last occurrence.
+A verifier that keeps the first occurrence and one that keeps the last would
+otherwise read two different statements from one signed object.
+
+\section{The key identifier and what it may not decide}
+\label{sec:dsse-keyid}
+
+The key identifier is the field that most often causes trouble, because it
+looks like an authority and is not one. The specification describes it as an
+optional, unauthenticated hint indicating what key and algorithm was used to
+sign the message, and states that it must not be used for security decisions.
+The reason is structural: the key identifier sits in the signatures array,
+outside the pre-authentication encoding, so nothing the signer signs covers
+it. Anyone who can rewrite the envelope can rewrite the key identifier. It is
+not covered by the signature, and it is not covered by the canonicalisation,
+because it is not part of the canonical payload.
+
+In this protocol the rule translates into a division of labour. The key
+identifier may be used to select a candidate key: it tells the verifier which
+of the keys in its trust anchor to try first, and a verifier that tries every
+key in turn instead is doing more work than it needs to and leaking a little
+more timing than it should. The decision to accept is made by the trust
+anchor. A key identifier that the anchor does not resolve is not a reason to
+accept, and a key identifier that names a key the anchor does resolve is not a
+reason to accept either, unless the signature over the pre-authentication
+encoding verifies under that key. The identifier is a hint about where to look;
+the anchor is the authority on what counts as a key.
+
+The in-toto envelope specification, which builds on this document, recommends
+that a key identifier be included for each signing key, and so does this
+protocol. It remains a hint. A recommendation to include a field is not a
+statement that the field is authenticated.
+
+\section{The current version}
+\label{sec:dsse-version}
+
+The envelope specification is at version v1.0.2, dated 10 May 2024 in both the
+envelope document and the protocol document of the same repository. The
+in-toto attestation specification of 18 March 2026 cites it as DSSE v1.0. It
+is worth stating plainly what this specification is and is not: it is a
+document published by the Secure Systems Lab, it has a version number and a
+release tag rather than an RFC number, and the in-toto envelope specification
+constrains it further. That envelope specification requires the payload type to
+be one of the in-toto media types, requires the payload to be a base64-encoded
+JSON Statement, requires the payload type to be signed along with the
+payload, and requires the signatures field to be an array.
+
+\begin{commonmyths}
+\item \textbf{The key identifier says which key signed the message.} It is
+unauthenticated and outside the signed bytes. It may say where to look; it may
+not decide whether to accept.
+\item \textbf{The signature covers the payload.} It covers the
+pre-authentication encoding of the payload type and the payload. A verifier that
+checks the payload alone checks the wrong bytes.
+\item \textbf{DSSE is an IETF standard.} It is a specification published by
+the Secure Systems Lab, at v1.0.2, and the in-toto envelope specification
+adds constraints of its own to it.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item The envelope's three fields are the payload, the payload type and the
+signatures array; the payload type is what tells a consumer how to read the
+payload.
+\item The signature is over \code{PAE(payloadType, payload)}, and a verifier
+must reconstruct that encoding before it verifies. The length prefixes are
+what make the encoding injective, and they are what stop a type and a body
+from being swapped for one another.
+\item The payload inside the envelope must itself be canonical, or the
+canonicalisation buys nothing: RFC 8785 fixes the bytes, and its input rules
+forbid the duplicate keys that would give a parser a second reading.
+\item The key identifier is unauthenticated. It may select a candidate key;
+the trust anchor decides.
+\end{keytakeaways}

@@ -1,0 +1,228 @@
+\chapter{Key Derivation: HKDF and the Discipline of Salt and Information}
+\label{ch:hkdf}
+
+Two things must hold at once for the key schedule of this protocol. The key that
+protects the payload must be unpredictable, and no party without the secret may be able
+to compute it; that is the job of ML-KEM, and of nothing else. And the same secret must
+never be usable in two places: a key that encrypts the payload and a key that wraps
+the payload are different keys, and two bundles must never share a key even if they
+share a secret. RFC 5869 is the tool that turns a shared secret into purpose-bound
+keying material, and this chapter is about using it correctly, because the way it is
+used wrongly is not a subtle error but a total loss of confidentiality.
+
+\section{The two steps and their equations}
+
+RFC 5869 defines a key derivation function in two steps. The first compresses the
+input keying material into a pseudorandom key; the second stretches that key into as
+much output as the application asks for, with a context string mixed in.
+
+\begin{codeblock}
+HKDF-Extract(salt, IKM) -> PRK
+
+  PRK = HMAC-Hash(salt, IKM)
+
+HKDF-Expand(PRK, info, L) -> OKM
+
+  N = ceil(L/HashLen)
+  T(0) = empty string (zero length)
+  T(1) = HMAC-Hash(PRK, T(0) | info | 0x01)
+  T(2) = HMAC-Hash(PRK, T(1) | info | 0x02)
+  T(3) = HMAC-Hash(PRK, T(2) | info | 0x03)
+  ...
+  T = T(1) | T(2) | ... | T(N)
+  OKM = first L octets of T
+\end{codeblock}
+
+Here \code{Hash} is the underlying hash function, \code{HashLen} is the length of its
+output in octets, and \code{IKM} is the input keying material. RFC 5869, Section 2.1
+draws attention to one detail that implementations get wrong: in the extract step,
+\code{IKM} is the HMAC \emph{input}, not the HMAC key. The salt is the key of that
+HMAC call. Getting this backwards produces a derivation that looks reasonable and
+that no other implementation can reproduce.
+
+HMAC itself is RFC 2104, Section 2. It is
+\code{H(K XOR opad, H(K XOR ipad, text))}, where \code{ipad} is the byte
+\code{0x36} repeated $B$ times and \code{opad} is the byte \code{0x5C} repeated $B$
+times, $B$ being the block length of the hash, and the key is zero-padded to $B$ bytes
+before either padding is applied.
+
+\section{The salt, and the rule for when it is absent}
+
+The salt is optional, and the rule for the absent case is precise: RFC 5869,
+Section 2.2 says that if it is not provided, it is set to a string of HashLen zeros.
+Not an empty string. The difference is not cosmetic, because HMAC pads a short key
+with zeros to the block length, so an empty salt and a HashLen-zero salt produce the
+same HMAC key and therefore the same PRK, but a salt of some other length does not.
+
+The salt is a non-secret value, and RFC 5869, Section 3.1 says so: salt is non-secret
+and can be re-used, the use of salt adds significantly to the strength of HKDF, and
+ideally the salt value is a random or pseudorandom string of the length HashLen.
+
+\section{Why there are two steps}
+
+Extract alone returns a pseudorandom key of exactly HashLen octets. That single
+restriction is why Expand exists.
+
+A pseudorandom function does not stretch: asking HMAC for more bytes than the hash
+produces is not a derivation, it is a misuse. Expand solves the stretching problem by
+chaining: each block $T(i)$ is an HMAC over the previous block, the context string and
+a one-octet counter, so the output of length $L$ is a function of $L$, of the
+context, and of the PRK, and the blocks are not independent of one another. The
+counter is what makes the blocks differ, and the chaining is what makes the whole
+expansion a pseudorandom function of the PRK rather than $N$ independent uses of one.
+
+The second reason for Expand is the context. The PRK is a key and nothing else; it
+carries no statement about what it is for. Expand's \code{info} input is the place
+where the application says what the derived bytes are for, and the length $L$ says how
+many of them are wanted.
+
+The counter is one octet, which fixes the output limit: RFC 5869, Section 2.3 requires
+$L \leq 255 \cdot \text{HashLen}$, and equivalently $N = \lceil L/\text{HashLen}\rceil
+\leq 255$. With SHA-384 that is 12{,}240 bytes. A request beyond that is not a
+request; it is an error, and an implementation that silently returns something is
+producing keying material that no other implementation will reproduce.
+
+\section{What the salt does, and what it does not do}
+
+The salt separates derived keys across contexts. Two extractions with the same input
+keying material and different salts produce two unrelated pseudorandom keys, so a
+compromise of one derived key says nothing about the other. This is what lets a
+protocol re-use one shared secret for several purposes without the purposes
+collapsing into one.
+
+The salt does not create entropy. The salt is not secret, it is not meant to be, and
+it is written into the manifest in this protocol. Every bit of secrecy in the derived
+key comes from the input keying material and from nothing else. A salt over a public
+input is a public output.
+
+The salt also does not remove structure by itself. What removes structure is the
+extraction: HMAC with a key over the input makes the pseudorandom key independent of
+the internal structure of the input, and the salt is what makes that HMAC key
+different in each context. The salt is the lever; the extraction is the action.
+
+\section{What the info field is for}
+
+The \code{info} input is optional context and application-specific information, and
+it may be a zero-length string. Its use is to bind the context into the derivation, and
+that binding is the standard way to keep two derivations from the same input key
+apart. Two calls to Expand with the same PRK and the same length but different
+\code{info} strings produce two unrelated outputs, and the verifier can tell them
+apart because the \code{info} string is part of the protocol rather than a local
+choice.
+
+TLS 1.3 does exactly this. RFC 8446, Section 7.1 defines
+\code{HKDF-Expand-Label(Secret, Label, Context, Length)} as a call to
+\code{HKDF-Expand} whose \code{info} argument is a structured label containing the
+length, a label string and a context, and it defines
+\code{Derive-Secret(Secret, Label, Messages)} with the transcript hash of the
+messages as that context. One secret, many derived keys, distinguished by labels that
+both ends agree on in advance.
+
+This protocol uses the same discipline with two purposes: \code{"QBAP-v1|enc"} for
+the key that protects the payload and \code{"QBAP-v1|wrap"} for the key that wraps
+it. The label is fixed in the protocol version, so a future version changes the label
+rather than reusing the old one.
+
+\section{Why extract-then-expand is the right order}
+
+The security argument has three parts, and each part is a standard property of HMAC.
+
+First, the extraction. If the input keying material is secret and uniformly random, and
+the salt is pseudorandom, then the pseudorandom key is indistinguishable from a
+uniform string of HashLen octets, and it is independent of whatever internal structure
+the input keying material had. This is the part of the derivation that destroys
+structure.
+
+Second, the expansion. With the pseudorandom key secret and uniform, the expansion is
+a pseudorandom function of the context string: an adversary who has seen the output
+of one expansion learns nothing that lets it predict the output of another expansion
+under a different context, and the chained blocks do not leak their common origin.
+
+Third, the composition. The derived key is secret if and only if the pseudorandom key
+is secret, and the pseudorandom key is secret if and only if the input keying
+material was secret. The derivation moves secrecy from one place to another and never
+creates it.
+
+The order matters, and it is the order the name records. Extraction first removes the
+structure of the input keying material before anything is stretched. The other order
+stretches first, and stretching is a public function of the pseudorandom key: if the
+expansion came first, the only secret in the expanded output would be the part
+carried by the input keying material that the expansion could not reach, and the
+asymmetry between the early bytes and the later bytes of the input would be part of
+the derivation's security. Extraction first gives the expansion a uniform secret to
+work with, and that is the whole point of the construction.
+
+\section{The failure this chapter exists to prevent}
+
+The failure is to derive a key from public values and then treat the result as secret.
+
+Consider a manifest that carries the digests of the software artefact, the model and
+the transaction origin, and a scheme that derives the payload key from them:
+
+\begin{codeblock}
+key = KDF(salt, H(software) || H(model) || H(origin))
+\end{codeblock}
+
+Every one of those digests is public. The software artefact is distributed, the model
+weights are downloaded, and the origin identity is a public identifier by definition.
+Whatever the salt is, two cases remain. If the salt is public, then the key is
+computable by anyone who holds the manifest and the artefacts, and the scheme provides
+no confidentiality at all. If the salt is secret, then the digests contribute nothing
+to the secrecy of the key, because they are deterministic functions of things the
+attacker already possesses, and the scheme is a pre-shared-key scheme with extra
+steps. Neither reading of the salt produces a secure scheme, because the inputs carry
+no entropy to begin with.
+
+A fourth variant is worse. If the fourth input is the digest of the ciphertext, the
+scheme is circular and not constructible: the ciphertext digest cannot be computed
+before the ciphertext exists. If it is the digest of the plaintext, then a secret is
+committed in the clear, and for any low-entropy payload that commitment is a
+guess-and-check oracle.
+
+The repair is the one this protocol adopts. The four digests are not key material.
+They are the AEAD associated data, where they bind the components to the ciphertext
+without contributing any secrecy of their own, and the key material comes from the
+ML-KEM shared secret, which an attacker cannot compute.
+
+\section{How this protocol uses it}
+
+The payload key is derived once per bundle:
+
+\begin{codeblock}
+K_enc = HKDF-SHA384(ikm  = ss,          # the ML-KEM shared secret
+                    salt = nonce,       # the 32-byte context nonce
+                    info = "QBAP-v1|enc",
+                    L    = 32)
+\end{codeblock}
+
+Three things about that line are worth stating. The salt is the context nonce, which
+is unique per bundle, so a repeated ML-KEM shared secret would still not produce a
+repeated AEAD key; this is the salt doing exactly the job it is designed for. The
+context string names the purpose, so the key that encrypts the payload cannot be
+confused with a key that wraps it. And the requested length, 32 bytes, is far below
+the $255 \cdot 48 = 12{,}240$ byte ceiling that the one-octet counter imposes, and
+the reference implementation checks that bound rather than assuming it.
+
+\begin{commonmyths}
+\item \emph{“The salt makes the derived key secret.”} The salt is not secret, and is
+  not meant to be. RFC 5869 says so in so many words. The salt separates derived keys
+  across contexts; it contributes no entropy.
+\item \emph{“A hash of the artefact makes a good key.”} A hash of a public artefact is
+  a public value. The derivation cannot repair that; only a secret input can.
+\item \emph{“HKDF-Extract is just a fancy HMAC.”} It is an HMAC, but with the input
+  keying material on the message side and the salt on the key side, and the
+  difference decides whether two implementations agree.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item HKDF is two steps: an extraction that compresses the input keying material into
+  a pseudorandom key, and an expansion that stretches it to the requested length with
+  the context mixed in.
+\item An absent salt is a string of HashLen zeros, not an empty string, and the output
+  length is bounded by $255 \cdot \text{HashLen}$ because the counter is one octet.
+\item The salt separates derivations across contexts; the \code{info} string says what
+  the derived bytes are for. Neither creates secrecy.
+\item The derivation moves secrecy; it never manufactures it. A key derived from public
+  values is public, whatever the salt.
+\item Put the digests in the associated data and take the key material from ML-KEM.
+\end{keytakeaways}

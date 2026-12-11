@@ -1,0 +1,307 @@
+% =====================================================================
+%  Chapter 38
+% =====================================================================
+\chapter{The Command Line}
+\label{ch:cli}
+
+The library interface described in Chapter~\ref{ch:architecture} is the
+part that a deployment would call. The command line is the part that a
+reader can run, and it is where the behaviour of the implementation under
+adversarial input is visible.
+
+\section{The seven subcommands}
+\label{sec:subcommands}
+
+The command line has seven subcommands. Their usage lines, taken from the
+source, are these:
+
+\begin{codeblock}
+qbap demo
+qbap selftest
+qbap trust    [--keys KEYS] [--out OUT]
+qbap keygen   [--out OUT] [--signer-id SIGNER_ID]
+qbap seal     --payload PAYLOAD [--software SOFTWARE] [--model MODEL]
+              --origin ORIGIN [--keys KEYS] [--out OUT]
+              [--signer-id SIGNER_ID] [--expires-in EXPIRES_IN]
+qbap verify   --bundle BUNDLE --keys KEYS [--out OUT] [--ledger LEDGER]
+              [--software SOFTWARE] [--model MODEL]
+qbap in-toto  --bundle BUNDLE [--keys KEYS] [--out OUT]
+\end{codeblock}
+
+\begin{table}[H]
+\centering
+\caption{The seven subcommands, and what each one consumes and produces.}
+\label{tab:cli}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{0.85in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{1.85in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{1.37in}@{}}
+\toprule
+Command & What it does & Reads and writes \\
+\midrule
+\code{demo} & Runs the whole protocol and nine tamper cases & Nothing; writes to a temporary directory \\
+\code{selftest} & Runs the nineteen known-answer and protocol checks & Nothing \\
+\code{keygen} & Creates the ML-KEM and ML-DSA key pairs & Writes the keyring \\
+\code{trust} & Writes the verifier's trust anchor & Reads the keyring, writes the anchor \\
+\code{seal} & Produces a bundle binding the four components & Reads the artefacts and the keyring, writes the bundle \\
+\code{verify} & Verifies, decrypts and optionally checks artefacts & Reads the bundle and the keyring, writes the plaintext \\
+\code{in-toto} & Exports a DSSE-signed in-toto statement & Reads the bundle, writes the envelope \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The argument parser supplies defaults for most of the paths, so that the
+four file-producing commands can be run without naming any of them:
+\code{keygen} writes \code{qbap-keys.json}, \code{trust} writes
+\code{qbap-trust.json}, \code{seal} writes \code{qbap-bundle.json}, and
+each reads \code{qbap-keys.json}. Only \code{verify} insists on both its
+arguments, because a bundle and a keyring are what it has to work with
+and there is no sensible default for either.
+
+\paragraph{demo} takes no arguments. It writes a software artefact, a
+model artefact and a payload to a temporary directory, generates a keyring,
+seals the payload, verifies the bundle, and then presents nine cases that
+must all be rejected: the software digest swapped, the model digest
+swapped, the origin spoofed, a ciphertext bit flipped, the AEAD nonce
+replaced, the expiry backdated, the signature corrupted, the KEM
+ciphertext replaced, and the bundle replayed. It also exports an in-toto
+statement and checks that the exporter refuses to sign a bundle that does
+not verify. The command exits 0 only if every one of those outcomes is the
+expected one.
+
+\paragraph{selftest} takes no arguments either, and runs the nineteen
+known-answer and protocol checks of Chapter~\ref{ch:oracle}. It exits 0
+when every check passes and 1 otherwise.
+
+\paragraph{keygen} writes a keyring to \code{--out}, by default
+\code{qbap-keys.json}, and stamps it with the signer identity given by
+\code{--signer-id}, by default \code{signer-1}. The keyring holds the
+recipient's ML-KEM key pair and the signer's ML-DSA key pair.
+
+\paragraph{trust} writes a trust anchor to \code{--out}, by default
+\code{qbap-trust.json}, from the keyring at \code{--keys}.
+
+\paragraph{seal} takes the payload to encrypt from \code{--payload}, which
+is required, the transaction origin from \code{--origin}, which is also
+required, and optionally the software and model artefacts to bind from
+\code{--software} and \code{--model}. It reads the keyring from
+\code{--keys}, writes the bundle to \code{--out}, and sets the validity
+window in seconds with \code{--expires-in}, by default 3600.
+
+The requirement that the four components travel together is enforced at
+the command line and not only in the library. A sealing command that omits
+\code{--software} and \code{--model} fails with one line:
+
+\begin{codeblock}
+ERROR: MISSING BINDING: the manifest omits required subject(s): model, software
+\end{codeblock}
+
+A sealing command that supplies only the software artefact fails with the
+same message naming only the model. The flags are optional in the parser,
+because the parser is a general interface, but the operation behind them is
+not. Likewise, \code{in-toto} without \code{--keys} fails:
+
+\begin{codeblock}
+ERROR: REFUSING TO EXPORT: an in-toto envelope with no signature authenticates
+nothing. Supply the signer key.
+\end{codeblock}
+
+\paragraph{verify} reads a bundle from \code{--bundle} and a keyring from
+\code{--keys}, both required. It writes the recovered plaintext to
+\code{--out} if that is given, enables replay protection against the
+ledger file named by \code{--ledger}, and compares the signed digests
+against the local files named by \code{--software} and \code{--model}.
+
+\paragraph{in-toto} reads a bundle from \code{--bundle}, and optionally
+reads a keyring from \code{--keys}. Passing the keyring is what makes the
+exported envelope carry a DSSE-native signature; without it the export
+fails rather than producing an envelope that authenticates nothing.
+
+\section{A worked example}
+\label{sec:worked}
+
+The following is a complete transaction, run on the reference machine. Four
+files are involved: a software artefact, a model artefact, a payload, and a
+keyring.
+
+\begin{codeblock}
+$ python3 qbap.py keygen --out keys.json --signer-id acme-signer
+wrote keyring -> keys.json
+  signer_id: acme-signer
+
+$ python3 qbap.py trust --keys keys.json --out trust.json
+wrote trust anchor -> trust.json
+  contains: signer public keys, recipient ML-KEM decapsulation key
+  omits   : signer private key
+
+$ python3 qbap.py seal --payload invoice.bin --software agent.so \
+      --model model.safetensors --origin spiffe://acme/ns/prod/runner \
+      --keys keys.json --out bundle.json --signer-id acme-signer
+wrote bundle -> bundle.json
+
+$ python3 qbap.py verify --bundle bundle.json --keys keys.json \
+      --out recovered.bin --ledger nonces.txt \
+      --software agent.so --model model.safetensors
+ARTIFACTS MATCH the signed digests
+VERIFIED
+  origin      : spiffe://acme/ns/prod/runner
+  expires_at  : 2026-12-11T04:39:00Z
+  plaintext   : 51 bytes
+  written to  : recovered.bin
+
+$ python3 qbap.py in-toto --bundle bundle.json --keys keys.json \
+      --out envelope.json
+wrote in-toto envelope -> envelope.json
+\end{codeblock}
+
+The recovered file is byte-identical to the payload. The command that
+follows it is the one that matters for the argument of this chapter, and
+its output is the whole of it:
+
+\begin{codeblock}
+$ python3 qbap.py verify --bundle bundle.json --keys keys.json \
+      --ledger nonces.txt
+ERROR: REPLAY: nonce already used
+\end{codeblock}
+
+The same bundle, verified twice against the same ledger, is rejected the
+second time. The nonce was recorded only after the first verification
+succeeded, and the second attempt finds it there.
+
+The bundle the sealing command writes is a JSON object with four members:
+the envelope version, the manifest, the base64 ciphertext and the base64
+signature. The manifest has five parts --- the protocol version, the
+algorithm identifiers, the signer identity, the subject map and the
+context --- and the subject map holds one entry for each bound artefact,
+each a name and a digest of the form \code{sha384:<hex>}. The context holds
+the origin, the nonce, the issue time and the expiry, and the expiry is
+what \code{--expires-in} sets, in seconds from the moment of sealing.
+\code{--ledger} names a file of nonce strings, one per line, and the
+ledger is read at the start of a verification and appended to at the end,
+which is why a corrupted bundle cannot consume a nonce that a legitimate
+transaction still needs.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_cli_flow.pdf}
+\caption{The command line, end to end: key generation, sealing, verification,
+and the in-toto export.}
+\label{fig:cli-flow}
+\end{figure}
+
+The envelope that the last command writes has three members:
+\code{payloadType}, which is
+\code{application/vnd.in-toto+json}; \code{payload}, the base64 of the
+canonical statement; and \code{signatures}, a list holding one signature
+with a \code{keyid} and a \code{sig}. The statement inside it is an in-toto
+Statement v1: its \code{\_type} is
+\code{https://in-toto.io/Statement/v1} and its \code{predicateType} is
+\code{https://qbap.dev/attestation/v1}. Its subject list carries one entry
+per bound component --- \code{software:software}, \code{model:model} and
+\code{payload:encrypted} --- and its predicate carries the origin, the
+nonce, the issue and expiry times, the algorithm identifiers, the signer
+identity and the manifest signature, so that the two signatures in the
+envelope cross-reference one another.
+
+The two artefact flags on \code{verify} deserve a word, because they are
+the flags that most deployments will leave out. They ask the verifier to
+compare the digests in the manifest against the files the verifier actually
+holds, and the verification refuses a partial answer: if the manifest binds
+both a software artefact and a model, then a check that examines only the
+software is refused rather than reported as a pass. The reason is the one
+the implementation's own documentation calls the most important operational
+caveat: a signature proves that some bytes were signed, not that those
+bytes are the ones installed.
+
+\section{What the trust anchor contains, and why}
+\label{sec:trust}
+
+The trust anchor is the file a verifier is given. It contains the public
+key of each signer, indexed by signer identity, and the recipient's ML-KEM
+decapsulation key. The decapsulation key is present because the verifier
+has to open the payload; the key establishment is to the recipient, and the
+recipient is the verifier in the deployment the implementation assumes.
+
+What the trust anchor does not contain is the signer's private key. That
+omission is deliberate and is the point of the separate command: the
+attester holds a keyring with the ML-KEM key pair and the ML-DSA private
+key, and the verifier holds a trust anchor with the ML-DSA public key and
+the ML-KEM decapsulation key. The material that can create an attestation
+never leaves the attester, and the material that can open a payload never
+has to be co-located with it.
+
+The separation is the practical form of the trust model. An attester that
+is compromised can produce valid bundles; a verifier that is compromised can
+read the payloads it opens. Neither compromise yields the other's
+capability.
+
+\section{The exit-code discipline}
+\label{sec:exit-codes}
+
+The command line reports failure as a single line beginning with
+\code{ERROR}, on the standard error stream, and exits with status 2. It
+does not print a traceback, because a traceback reads as a crash and a
+malformed bundle is not a crash: it is an input that the protocol is
+designed to reject.
+
+Two exception classes are caught at the top level. The first is the
+protocol's own \code{QbapError}, which is raised for every verification
+failure --- an invalid signature, an expired bundle, a replayed nonce, a
+mismatched ciphertext digest, a missing binding, a mismatched artefact ---
+and which is reported as \texttt{ERROR:} followed by the message the check
+produced. The second is the set of errors that a malformed bundle can
+provoke in ordinary parsing: \code{ValueError}, \code{TypeError},
+\code{UnicodeError}, \code{IndexError} and \code{KeyError}. These are
+reported as \texttt{ERROR: malformed input:} followed by the underlying
+message.
+
+The distinction between the two is the distinction between a bundle that is
+wrong and a bundle that is not even a bundle. A file containing text that
+is not JSON at all produces
+
+\begin{codeblock}
+ERROR: malformed input: Expecting value: line 1 column 1 (char 0)
+\end{codeblock}
+
+and a file whose manifest has been altered produces
+
+\begin{codeblock}
+ERROR: SIGNATURE INVALID: manifest does not match the signer signature
+\end{codeblock}
+
+Both exit 2, and neither prints a traceback.
+
+The discipline has a boundary, and the boundary is worth stating rather
+than hiding. The caught exceptions are the ones a malformed bundle can
+provoke. An I/O failure --- a bundle file that does not exist --- is not a
+malformed bundle, and it is not caught: the interpreter prints its
+traceback and exits with status 1. The implementation is explicit about the
+class of failure it handles cleanly, and a reader who scripts against it
+should script against the exit status rather than against the shape of the
+message.
+
+The remaining exit codes are the obvious ones. The demonstration and the
+self-test report in the same way: they print the outcome of every check and
+return a status that reflects it. A successful command exits
+0. \code{demo} exits 1 if any of its nine tamper cases was accepted, and
+\code{selftest} exits 1 if any check failed. A command line error, such as
+a missing required argument, is reported by the argument parser with a
+usage message and exits 2.
+
+The acceptance suite tests this discipline rather than assuming it. It
+requires the demonstration to exit 0 and to print no failure marker; it
+requires a tampered bundle to exit non-zero with the words
+\texttt{SIGNATURE INVALID} in the error stream; it requires a replayed
+bundle to exit non-zero with the word \texttt{REPLAY}; and it requires the
+recovered plaintext to be byte-identical to the original payload. The
+exit status is the contract; the wording of the error is the part that
+makes a failure diagnosable rather than merely detectable.
+
+\begin{keytakeaways}
+\item Seven subcommands, of which four take arguments and three take none,
+and every flag is optional except the payload, the origin and the bundle.
+\item The trust anchor carries the signers' public keys and the recipient's
+decapsulation key, and never the signer's private key, so that the
+capability to attest and the capability to read never share a file.
+\item A rejected bundle is one line beginning with \code{ERROR} on the
+standard error stream and exit status 2, with no traceback.
+\item The clean-failure discipline covers the errors a malformed bundle can
+provoke; an I/O failure is outside it and is reported by the interpreter.
+\end{keytakeaways}

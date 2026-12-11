@@ -1,0 +1,109 @@
+\chapter{Hash Functions and the Preimage Assumption}
+\label{ch:hash-functions}
+
+\section{What a hash function is}
+
+A hash function is a deterministic, public map from bit strings to bit strings of fixed length,
+\[
+  \hash : \{0,1\}^{*} \longrightarrow \{0,1\}^{n}.
+\]
+Two features of that definition carry the weight of what follows. The output length $\n$ is fixed by the function: 256 bits for SHA3-256, 384 bits for SHA-384, 512 bits for SHA3-512. And the function holds no secret. The message is its only input, so every party that holds the bytes computes the same digest, and a digest is a public value from the moment it is published. NIST's own glossary, reproduced in FIPS 204, Section 2, defines a hash function as ``a function on bit strings in which the length of the output is fixed'', and adds that approved hash functions ``are designed to satisfy the following properties: 1. (One-way) It is computationally infeasible to find any input that maps to any new pre-specified output.''
+
+What a hash function is not deserves a statement of its own, because the rest of this book depends on the differences. A hash is not a signature: it carries no key, no signer and no trust anchor. A hash is not a message authentication code: with no secret inside it, it authenticates nothing against an adversary who can modify the message. A hash is not encryption, and hides nothing. A digest of a low-entropy secret, published in the clear, hands the attacker an offline guess-and-check oracle.
+
+\section{Three properties, and why they are not one property}
+
+\textbf{Preimage resistance:} given a value $y$ in $\{0,1\}^{n}$, no efficient adversary outputs $x$ with $\hash(x) = y$.
+
+\textbf{Second-preimage resistance:} given $x$, no efficient adversary outputs $x' \neq x$ with $\hash(x') = \hash(x)$.
+
+\textbf{Collision resistance:} no efficient adversary outputs any pair $x \neq x'$ with $\hash(x) = \hash(x')$.
+
+The three properties are not interchangeable, and the difference is quantitative as well as conceptual. A preimage search costs about $2^{n}$ evaluations of $\hash$. A collision search costs the birthday bound $2^{n/2}$: an adversary that evaluates $\hash$ on $2^{n/2}$ inputs expects two of them to agree. NIST builds its five post-quantum security categories on precisely this distinction. NIST IR 8547, Table 1, places a 256-bit hash function, SHA-256, in category 2, and a 384-bit hash function, SHA3-384, in category 4. The category of a hash function is therefore its collision strength, not its preimage strength.
+
+Quantum attack separates the two further. Grover's algorithm finds a preimage of an $n$-bit hash with about $2^{n/2}$ queries, so SHA-384 retains 192 bits of preimage strength against a quantum adversary. No source consulted for this book states the quantum collision strength of SHA-384; that figure is marked \textbf{UNVERIFIED} here, and the categories of NIST IR 8547 are the classical ones.
+
+The protocol does not need all three properties in the same place. The digests of the software artefact and of the model weights are public content addresses: the adversary holds the artefact and wants a different artefact with the same digest, a second-preimage attack, or two artefacts that share a digest, a collision attack. Collision resistance covers the second and implies the first. Preimage resistance enters where a digest is committed while its preimage stays private: the authentication tag of Chapter \ref{ch:hmac} and the key-derivation step of Chapter \ref{ch:aead} both commit to values the adversary is not supposed to invert.
+
+The implications run one way only. Collision resistance implies second-preimage resistance, which implies preimage resistance. Preimage resistance alone says nothing about collisions: a one-way function may still have easy collisions, and a protocol that treats a digest as a name needs the collision property.
+
+\begin{mythbox}{A digest is not a provenance claim}
+A digest identifies a byte string. It does not attest who produced it. An adversary that substitutes a modified artefact computes the digest of the modified artefact and publishes that instead; the digest still matches the bytes it accompanies. Provenance is the work of a signature, and Chapter \ref{ch:hmac} returns to it.
+\end{mythbox}
+
+\section{The hash functions this book sits on}
+
+FIPS 203 instantiates its internal hash functions from the SHA-3 family of FIPS 202:
+\[
+  \hash(s) := \mathrm{SHA3\text{-}256}(s), \qquad \mathrm{G}(c) := \mathrm{SHA3\text{-}512}(c)
+\]
+with the two equations numbered (4.4) and (4.5) in FIPS 203, Section 4.1. SHAKE128 is the extendable-output function of that standard, and SHAKE256 serves as $\mathrm{PRF}_{\eta}$ and $\mathrm{J}$. FIPS 204 draws from the same family, but through the extendable-output functions instead. FIPS 204, Section 3.7, defines its wrappers as
+\[
+  \hash(\mathrm{str}, \ell) = \mathrm{SHAKE256}(\mathrm{str}, 8\ell), \qquad
+  \mathrm{G}(\mathrm{str}, \ell) = \mathrm{SHAKE128}(\mathrm{str}, 8\ell),
+\]
+and the message representative is a 64-byte hash (FIPS 204, Algorithm 7, line 6),
+\[
+  \mu := \hash(\mathrm{BytesToBits}(\mathrm{tr}) \parallel \mathrm{M}', 64)
+\]
+
+\begin{mythbox}{FIPS 204 does not hash with SHA3-512}
+FIPS 203 uses SHA3-256 and SHA3-512. FIPS 204 uses SHAKE256 and SHAKE128, which are extendable-output functions: the output length is an argument of the call, and that is what lets one function serve the three commitment lengths $\lambda/4$ of the three parameter sets. The 64-byte message representative of ML-DSA is a SHAKE256 output, not a SHA3-512 output truncated.
+\end{mythbox}
+
+Neither post-quantum standard uses SHA-2 internally, and the reason is structural rather than a verdict on SHA-2. The sponge construction of FIPS 202 supplies fixed-length hashing and extendable output from a single permutation, and FIPS 203 and FIPS 204 need both: the commitment hash of FIPS 204 must produce $\lambda/4$ bytes for three different values of $\lambda$. SHA-2 remains approved on its own terms: SP 800-131A Rev. 2, Table 8, lists ``All other SHA-2 and SHA-3 hash functions'' as ``Acceptable for all hash function applications''.
+
+This book keeps SHA-2 for its own digests, because in this protocol a digest is evidence rather than internal plumbing. FIPS 180-4, Figure 1, specifies SHA-384 with a message length of less than $2^{128}$ bits, a block size of 1024 bits, a word size of 64 bits and a message digest of 384 bits. SHA-384 appears in three roles: the digests of the software artefact, of the model weights and of the ciphertext; the digest of the key-derivation step, which is HKDF-SHA-384; and the hash measured in the figure below. A 384-bit output is a category 4 hash in the table of NIST IR 8547, that is, 192 bits of collision strength, the level that NIST IR 8547, Tables 3 and 5, assign to ML-DSA-65 and ML-KEM-768.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_hash_avalanche.pdf}
+\caption{The avalanche behaviour of SHA-384: the distribution of the number of differing output bits when a single input bit is flipped, over 1,000,000 trials.}
+\label{fig:hash-avalanche}
+\end{figure}
+
+The avalanche effect is the quantitative form of the sentence that a small change produces an unrelated output. Flipping one input bit of a message should change about half the bits of the digest, so the Hamming distance between the two digests is binomial on 384 bits with parameter $1/2$ and mean 192. \figref{fig:hash-avalanche} shows one million trials landing on that distribution.
+
+\section{Merkle--Damgard and the length-extension attack}
+
+The SHA-2 family is an instance of the Merkle--Damgard construction. The message is padded to a multiple of the block length: a single 1 bit, then zeros, then the length of the message in bits in a fixed-width field, 128 bits wide for SHA-2. The padded message is cut into blocks, a fixed chaining value is compressed with the first block and the result with the second, and so on; the final chaining value is the digest. The $2^{128}$-bit message limit of FIPS 180-4 is the direct consequence of that 128-bit length field.
+
+The construction has a consequence that governs every keyed use of it. The state after a complete message is exactly the digest, and the padding that the adversary cannot see is determined by the message length. An adversary that knows $\hash(M)$ and can determine or guess the length of $M$ can compute
+\[
+  \hash(M \parallel \mathrm{pad}(M) \parallel X)
+\]
+for any extension $X$ it chooses, without ever recovering $M$: it resumes the compression chain from the state it already holds, compresses the padding block, and then compresses the blocks of $X$. The cost is one compression for the padding and one for each block of the extension.
+
+Any construction of the form ``tag = $\hash(K \parallel M)$'' is therefore broken. The adversary who has seen one valid tag appends its own bytes to the message and produces a second valid tag, all without learning $K$. This is the length-extension attack, and it is the reason the message authentication code of the next chapter does not hash the key and the message together.
+
+SHA-3 does not have this property. The sponge absorbs the padded message into a state split into a rate and a capacity, and the digest is a slice of the state after the final permutation. An adversary holding a digest cannot resume the absorption, because the capacity part of the state is not recoverable from the digest. The class of attack that length extension enables is closed by the structure rather than by a patch.
+
+\section{The random oracle, and where it is only a heuristic}
+
+A random oracle is a model, not a function. The model replaces $\hash$ by a function drawn uniformly at random from all functions $\{0,1\}^{*} \to \{0,1\}^{n}$ and hands the adversary oracle access to it: every answer is independent and uniform, and the same input always gives the same answer. A proof in this model shows that no efficient adversary can do something to the ideal function. It says nothing about SHA-384 or SHA3-256, because no proof is known that any concrete hash is indistinguishable from a random oracle. The gap between the model and the instantiation is why the phrase ``in the random oracle model'' labels a security claim rather than describing one.
+
+Three arguments in this book lean on the model. The pseudo-random function view of the authentication code in Chapter \ref{ch:hmac} treats the compression function of the hash as a random function. The authenticated-encryption game of Chapter \ref{ch:aead} treats the tag as a random function of the associated data and the ciphertext. And the post-quantum standards require their hash functions to be one-way and collision-resistant while resting their security on the hardness of lattice problems.
+
+Each of these is a heuristic in the strict sense. The reduction is a statement about an idealised primitive; the instantiation is justified by the best known attack on the concrete primitive rather than by a proof about it. The one place in this protocol where a hash property is needed as a genuine hardness assumption rather than a modelling convenience is the manifest's content addressing, which needs collision resistance of SHA-384 and nothing more.
+
+\section{What ``the digest is public'' means for a security argument}
+
+The phrase carries four consequences, and each of them constrains the protocol. Let $M$ be the software artefact and $d = \mathrm{SHA\text{-}384}(M)$ its digest.
+
+\begin{enumerate}
+\item \textbf{$d$ is not a secret.} Every party that can read $M$ computes the same $d$. An adversary that substitutes $M'$ for $M$ computes $d' = \mathrm{SHA\text{-}384}(M')$ and publishes $d'$ in place of $d$. Nothing about a digest prevents that substitution; only a signature over $d$, or a keyed tag that covers $d$, does.
+\item \textbf{$d$ is a name, not a warrant.} A digest certifies that two byte strings agree. It says nothing about who produced either of them. This is why the manifest carries an ML-DSA-65 signature over the digests rather than the digests alone.
+\item \textbf{$d$ may travel in the clear.} Because $d$ is public, placing it in the associated data of the authenticated encryption, which is transmitted in the clear and covered by the tag, discloses nothing that the signed manifest does not already disclose. What the associated data adds is not secrecy; it is inseparability.
+\item \textbf{$d$ must be canonical, and must be recomputed over the bytes in hand.} The verifier computes SHA-384 over the artefact it actually holds and compares the result with the digest string in the manifest. The digest string therefore has one canonical form, an algorithm prefix followed by lowercase hexadecimal, and the artefact is digested as a byte string rather than as a re-serialisation of parsed content. The comparison the protocol makes is a comparison of bytes.
+\end{enumerate}
+
+The fourth point has a converse that the protocol refuses. A digest of the plaintext, published in the associated data, would tell an attacker with a plausible guess whether the guess was right, and low-entropy payloads turn such a digest into an offline oracle. The fourth component of this protocol is therefore bound by its ciphertext digest rather than by a published digest of its contents; Chapter \ref{ch:aead} returns to where that digest sits and why it cannot sit anywhere else.
+
+\begin{keytakeaways}
+\item A hash function is public, deterministic and fixed-length. It carries no key, and therefore authenticates nothing.
+\item Preimage resistance, second-preimage resistance and collision resistance are different properties at different costs, and the NIST security category of a hash is its collision strength.
+\item The NIST post-quantum standards are built on FIPS 202: SHA3-256 and SHA3-512 in FIPS 203, SHAKE256 and SHAKE128 in FIPS 204. SHA-2 remains approved, and this book uses SHA-384 for its own digests.
+\item The Merkle--Damgard construction is vulnerable to length extension, which is why a keyed hash does not hash the key and the message together.
+\item The random oracle is a modelling assumption, not a property of any deployed hash function.
+\item The digest is public: it names bytes, it does not warrant them, it may be carried in the clear, and it must be canonical.
+\end{keytakeaways}

@@ -1,0 +1,966 @@
+                                          Measurement Study of Post-Quantum Readiness of
+                                                          Internet: 2026
+                                                                 Vanishka Mohan Dubey                                        Gaurav Varshney
+                                                                   Independent Researcher                                   Department of CSE
+                                                                       Jammu, India                                             IIT Jammu
+                                                                 vanishkadubey@gmail.com                                       Jammu, India
+                                                                                                                      gaurav.varshney@iitjammu.ac.in
+
+
+                                            Abstract—The emergence of quantum computing presents               assumptions may no longer hold in the presence of large-
+                                         a fundamental challenge to the security of current Internet           scale quantum computers. In particular, Shor’s algorithm [2],
+arXiv:2606.16473v1 [cs.CR] 15 Jun 2026
+
+
+
+
+                                         communication systems. Transport Layer Security (TLS), which          [3] can efficiently solve both integer factorization and discrete
+                                         forms the backbone of secure web communication, predominantly
+                                         relies on classical public-key cryptographic algorithms such as       logarithm problems in polynomial time, enabling a quantum
+                                         RSA and elliptic curve cryptography (ECC), both of which are          adversary to recover private keys used in TLS handshakes.
+                                         susceptible to quantum attacks. This paper conducts a large-scale        In addition, symmetric cryptographic primitives such as
+                                         empirical evaluation of post-quantum readiness across 32,011          AES, used within TLS, may experience reduced security
+                                         domains, with a primary focus on real-world TLS deployments           under quantum computation. Grover’s algorithm provides a
+                                         across diverse sectors by analyzing negotiated TLS parameters,
+                                         including protocol versions, cipher suites, key exchange mecha-       quadratic speedup for brute-force search, effectively reducing
+                                         nisms, and certificates. The results indicate that while modern       the security strength of symmetric ciphers and hash functions.
+                                         protocols like TLS 1.3 and QUIC are gaining adoption, 15.70%          For example, a symmetric key with 128-bit security provides
+                                         of domains especially in critical sectors such as banking and         approximately 64 bits of effective security against a quantum
+                                         government still rely on TLS 1.2.                                     attacker [3].
+                                            Furthermore, 49.3% of domains support hybrid post-quantum
+                                         key exchange mechanisms (e.g., ML-KEM-768 with X25519),                  TLS forms the foundation of secure communication on the
+                                         whereas 50.7% continue to use classical key exchange, reflecting      Internet and is widely deployed across web applications, cloud
+                                         partial transition. Notably, 0% adoption of hybrid post-quantum       platforms, and content delivery infrastructures. As a result, any
+                                         certificates was observed, leaving the authentication layer vulner-   weakness in its cryptographic design or implementation can
+                                         able to quantum-enabled attacks such as certificate forgery. The      have large-scale implications for Internet security.
+                                         findings reveal uneven adoption of post-quantum mechanisms
+                                         across sectors, where technology-driven platforms are advancing          In this context, it becomes essential to evaluate TLS under
+                                         more rapidly than legacy-dependent infrastructures. Overall,          a quantum threat model. This study aims to identify quantum-
+                                         the study highlights that achieving complete quantum resilience       vulnerable cryptographic primitives, detect the presence of
+                                         requires a coordinated transition not only in key exchange            post-quantum or hybrid algorithms, and analyze the real-world
+                                         mechanisms but also in certificate infrastructures. Without such      deployment of TLS across different sectors. Furthermore, the
+                                         comprehensive migration, Internet communication systems re-
+                                         main vulnerable to long-term threats, including Harvest-Now-          study evaluates TLS configurations in web servers and Content
+                                         Decrypt-Later (HNDL) attacks.                                         Delivery Networks (CDNs), which play a critical role in TLS
+                                            Index Terms—Quantum Security, Post-Quantum Cryptogra-              termination, traffic distribution, and security enforcement. The
+                                         phy, TLS, Internet Measurement, Hybrid Cryptography, key              analysis also considers the impact of quantum threats on
+                                         exchanges,TLS certificates.                                           the fundamental principles of information security, namely
+                                                                                                               confidentiality, integrity, and authenticity (CIA triad), within
+                                                                I. I NTRODUCTION                               modern Internet communication systems.
+                                            Transport Layer Security (TLS) is the primary protocol                This approach enables a focused and comprehensive assess-
+                                         used to secure communication across the modern Internet. It           ment of TLS-based quantum security readiness across Internet
+                                         protects sensitive information such as financial transactions,        infrastructure, particularly at the web and CDN layers.
+                                         personal data, login credentials, and government records by
+                                         providing confidentiality, authentication, and integrity [1]. The     A. Need of Post-Quantum cryptography
+                                         emergence of quantum computing, however, introduces a long-              Post-quantum cryptography (PQC) refers to cryptographic
+                                         term challenge to the cryptographic foundations of TLS.               algorithms designed to protect digital systems against potential
+                                            Many widely deployed public-key mechanisms, including              attacks from quantum computers. [1], [2], [4] . According
+                                         RSA and Elliptic Curve Cryptography (ECC), derive their               to NIST, PQC provides a defense mechanism against future
+                                         security from mathematical problems that are considered com-          quantum-enabled adversaries by replacing classical public-
+                                         putationally infeasible for classical computers [1]. RSA secu-        key cryptographic schemes with quantum-resistant alterna-
+                                         rity relies on the hardness of integer factorization, while ECC       tives. Unlike quantum cryptography, PQC can be implemented
+                                         relies on the elliptic curve discrete logarithm problem. These        on existing classical systems without requiring specialized
+quantum hardware. NIST has initiated a global standardization       and the role of major cloud providers in accelerating TLS 1.3
+effort and released initial PQC standards to support secure         deployment. However, the study focuses on protocol evolution
+communication in the post-quantum era. The transition to PQC        and deployment trends and does not evaluate quantum security,
+is essential as current cryptographic systems are not secure        post-quantum cryptographic mechanisms, or multi-protocol
+against large-scale quantum attacks, and migration to new           environments.
+standards requires significant time and effort.                        Sowa et al. [11] presented the first large-scale network
+                                                                    instrument for monitoring post-quantum cryptography (PQC)
+                     II. R ELATED W ORK                             adoption across multiple network protocols including SSH,
+   Several prior studies have conducted large-scale measure-        TLS, RDP, and DNS. Their study analyzed real-world traf-
+ment analysis of Internet security protocols, particularly fo-      fic at a national-scale supercomputing center using Zeek-
+cusing on TLS deployments.                                          based monitoring and identified early adoption of hybrid PQC
+   Holz et al. [5] performed one of the earliest comprehensive      mechanisms such as sntrup761x25519-sha512 in OpenSSH.
+analyses of TLS usage on the web, examining certificate va-         The work also highlighted migration challenges, protocol
+lidity, cipher suite configurations, and protocol versions across   readiness, and the risks of weak cryptographic configurations
+millions of domains. Their study highlighted widespread use         under emerging quantum threats. However, the study primarily
+of outdated cryptographic mechanisms and misconfigurations          focuses on scientific and HPC environments and does not
+in TLS deployments. However, the analysis was limited to            provide real world sector-wise large-scale Internet analysis
+classical security considerations and did not evaluate the          across domains such as banking, government, defence, and
+implications of emerging quantum threats.                           commercial web infrastructure etc.
+   Durumeric et al. [6] conducted large-scale Internet-wide            Shahwar et al. [12] conducted a systematic literature review
+TLS scanning analyzing certificate chains, protocol versions,       on quantum cryptography, analyzing 134 studies to identify
+and cryptographic configurations. However, their work focuses       key challenges, applications, and advancements in QKD and
+on classical security properties and does not evaluate quantum      quantum-secured communication. The study highlights the
+vulnerabilities or post-quantum readiness.                          limitations of classical cryptographic schemes against quantum
+   Benitez [7] presents an engineering inventory of cryp-           attacks and emphasizes the need for secure future network
+tographic dependencies across real-world systems, identi-           protocols. However, the work is survey-based and does not
+fying protocols such as TLS, SSH, IPsec, and DNSSEC                 include empirical measurement or large-scale analysis of real-
+that rely on quantum-vulnerable primitives like RSA, ECC,           world cryptographic deployments.
+and Diffie–Hellman. The study systematically maps quantum              Chhetri et al. [13] present a comprehensive survey of post-
+threat vectors, including Harvest-Now-Decrypt-Later (HNDL)          quantum cryptography, covering major algorithmic families
+and signature forgery, across multiple technology domains           such as lattice-, code-, hash-, multivariate-, and isogeny-based
+and operational environments. However, the work is primarily        schemes, along with their security assumptions, performance
+taxonomy-based and does not include large-scale empirical           trade-offs, and standardization status. The study also discusses
+measurement or real-world Internet scanning of cryptographic        practical aspects including protocol integration (e.g., TLS,
+deployments.                                                        DNSSEC), hybrid migration strategies, and deployment chal-
+   Raavi et al. [8] analyze the security and performance of         lenges across domains such as cloud and IoT. However, the
+post-quantum digital signature algorithms (Dilithium, Falcon,       work is survey-oriented and does not perform empirical mea-
+and SPHINCS+) and their integration with TLS and PKI,               surement or large-scale analysis of real-world cryptographic
+focusing on computational cost and handshake overhead. How-         deployments.
+ever, their work is limited to controlled environments and does        Chung and Vlajic et al [10] examined the real-world deploy-
+not consider large-scale Internet measurements or real-world        ment and vulnerabilities of TLS in critical sectors. conducted
+deployment.                                                         a comprehensive analysis of TLS security in the world’s 50
+   Alnahawi et al. [1] provide a systematic study of post-          largest banking websites using remote scanning techniques.
+quantum TLS handshake mechanisms, classifying existing              Their findings reveal that less than 50% of the analyzed
+approaches into post-quantum authentication, key exchange,          banks support TLS 1.3, while 94% still rely on TLS 1.2,
+and hybrid models, along with performance evaluations of            exposing them to multiple known vulnerabilities. Furthermore,
+PQC algorithms. The study highlights that classical TLS             a significant portion of these systems were found to support in-
+primitives such as RSA, ECDSA, and Diffie–Hellman are               secure cryptographic configurations such as CBC-based cipher
+vulnerable to quantum attacks, enabling decryption of past          modes, making them vulnerable to attacks including BEAST,
+sessions and signature forgery. However, the work is primarily      SWEET32, and Lucky13. Notably, approximately 78% of
+survey- and evaluation-based and does not include large-scale       the surveyed banking websites were specifically vulnerable
+Internet measurement or real-world deployment analysis.             to the Lucky13 attack, highlighting the persistent security
+   Holz et al. [9] conducted a large-scale measurement study        risks in real-world TLS deployments.While the study by
+of TLS 1.3 deployment using active scanning across more             Chung and Vlajic provides important insights into real-world
+than 275 million domains and passive monitoring of real-world       TLS vulnerabilities in the banking sector, it is limited to
+traffic. Their work analyzes protocol adoption, usage patterns,     classical security analysis and focuses on a relatively small
+                                                                                    TABLE I
+                                                          C OMPREHENSIVE C OMPARISON OF E XISTING S TUDIES AND O UR WORK
+
+ Study                   Measurement                     Dataset                      Real-World    Sector-wise     Parameters                                                                   Cryptographic                            HNDL Attack
+                                                          Size                         Analysis      Analysis                                                                                      Analysis                               Risk Analysis
+
+ Holz et al. [5]             ✓                           Millions                         ✓              ✗          TLS versions, cipher suites, key exchange mecha-                      Classical TLS security analysis                      ✗
+                                                                                                                    nisms, certificate chains, cryptographic configura-
+                                                                                                                    tions
+
+ Durumeric et al. [6]        ✓                   7.75 Billion Handshakes                  ✓              ✗          HTTPS deployment, TLS versions, cipher suite                       Classical Internet-scale TLS security                   ✗
+                                                                                                                    configurations, PKI ecosystem, certificate valida-
+                                                                                                                    tion
+
+ Benitez [7]                 ✗                             N/A                            ✗              ✗          TLS, SSH, IPsec, DNSSEC, certificate algorithms,                Post-Quantum cryptographic risk assessment                 ✓
+                                                                                                                    cryptographic infrastructures, vulnerable asymmet-
+                                                                                                                    ric primitives
+
+ Raavi et al. [8]            ✗                      Experimental Setup                    ✗              ✗          PQC-enabled TLS, PQC certificates, hybrid PKI                      PQC integration and security analysis                   ✓
+                                                                                                                    architectures, certificate validation mechanisms
+
+ Alnahawi et al. [1]         ✗                      Experimental Setup                    ✗              ✗          TLS handshake performance, PQC cipher suites,              Post-Quantum TLS performance and security analysis              ✓
+                                                                                                                    hybrid key exchange, latency and computational
+                                                                                                                    overhead
+
+ Holz et al. [9]             ✓                      275 Million Hosts                     ✓              ✗          TLS 1.3 deployment, handshake behavior, cipher                      Classical TLS deployment security                      ✗
+                                                                                                                    suite adoption, protocol transition analysis
+
+ Chung and Vlajic [10]       ✓                     50 Banking Domains                     ✓        Banking Sector   TLS configurations, certificate properties, protocol                 Classical TLS security evaluation                     ✗
+                                                                                                                    versions, banking-sector cryptographic deployment
+
+ Sowa et al. [11]            ✓         13 TB Metadata, 20.5 Million SSH Connections       ✓              ✗          PQC adoption rates, SSH/TLS cipher suites,             Post-Quantum cryptographic deployment and migration analysis        ✓
+                                                                                                                    OpenSSH PQC deployment, hybrid key exchange
+                                                                                                                    mechanisms, cryptographic metadata analysis
+
+ This Study                  ✓               32,011 Active Internet Domains               ✓              ✓          TLS versions, cipher suites, key exchange                   Classical + Post-Quantum cryptographic analysis                ✓
+                                                                                                                    mechanisms, certificate algorithms, crypto-
+                                                                                                                    graphic configurations, PQC readiness, CDN
+                                                                                                                    providers, web-server providers, sector-wise
+                                                                                                                    adoption trends, security posture evaluation
+
+
+
+
+dataset of 50 domains. Their work primarily evaluates protocol                                                         cloud platforms. Specifically, the work conducts a large-
+weaknesses, legacy cipher usage, and known attacks such as                                                             scale measurement of TLS deployments and examines their
+BEAST and Lucky13, without considering emerging quantum                                                                cryptographic configurations under a quantum threat model,
+threats. While this work provides valuable insights into TLS                                                           providing a structured assessment of post-quantum readiness
+vulnerabilities and deployment practices in the banking sector,                                                        across sectors.
+it does not consider emerging quantum threats or the adoption
+of post-quantum cryptographic mechanisms in modern Internet                                                            A. Contributions
+infrastructure.                                                                                                           This paper presents a comprehensive empirical study of
+   Nouioua et al. [14] analyze the impact of quantum com-                                                              post-quantum cryptographic (PQC) readiness in real-world
+puting on information security, but do not perform real-world                                                          Internet infrastructure. The key contributions are as follows:
+measurement or deployment analysis.                                                                                       • Large-scale Internet measurement under a quan-
+   Recent works have explored TLS ecosystem evolution,                                                                      tum threat model: We analyze 32,011 domains across
+including the adoption of TLS 1.3 and modern cipher suites.                                                                 multiple critical sectors, including banking, government,
+However, these analyses still rely on classical threat models                                                               defence, and cloud platforms, to evaluate real-world TLS
+and do not assess vulnerabilities arising from quantum com-                                                                 deployments and their exposure to quantum attacks.
+puting, particularly in key exchange and certificate algorithms.                                                          • Multi-layer TLS measurement and validation frame-
+   In parallel, research on post-quantum cryptography has                                                                   work: We design an automated framework integrating
+focused on algorithm design and experimental deployment.                                                                    Selenium-based browser inspection, OpenSSL probing,
+Google and Cloudflare [15] demonstrated hybrid key exchange                                                                 and Wireshark-based packet validation to extract accurate
+mechanisms combining X25519 with post-quantum algorithms                                                                    negotiated TLS parameters.
+such as Kyber. While prior work has demonstrated the fea-                                                                 • Quantitative evaluation of hybrid post-quantum key
+sibility of integrating post-quantum cryptography (PQC) into                                                                exchange adoption: We measure the deployment of
+TLS, it has largely been conducted in controlled environments                                                               hybrid mechanisms (e.g., X25519 + ML-KEM-768) or
+and lacks large-scale empirical analysis of real-world adoption                                                             or post quantum mechanisms.
+across diverse sectors. Moreover, despite extensive research on                                                           • Identification of a critical gap in certificate-based
+TLS security and PQC, existing studies often overlook quan-                                                                 authentication: We demonstrate that whether analyzed
+tum threat models in practical Internet deployments, particu-                                                               domains use post-quantum or hybrid certificate signature
+larly in terms of large-scale evaluation of post-quantum and                                                                algorithms,.
+hybrid cryptographic mechanisms and their adoption across                                                                 • Sector-wise quantum risk analysis: We provide a de-
+different sectors as shown in Table I. To address this gap,                                                                 tailed sector-wise assessment highlighting uneven PQC
+this study presents a comprehensive, sector-wise empirical                                                                  adoption, where cloud and technology platforms show
+analysis of Internet security across 32,011 domains spanning                                                                higher readiness compared to critical infrastructure sec-
+critical sectors such as banking, government, defence, and                                                                  tors such as BFSI, government, and defence.
+  •   Analysis of TLS negotiation and fallback behavior: We
+      show that client–server negotiation can lead to fallback      Algorithm 1 Automated Extraction of TLS Versions, Cipher
+      from PQC-capable configurations to classical cryptogra-       Suites, Key Exchange Mechanisms, HTTP Protocols, Web
+      phy, resulting in inconsistent security guarantees.           Servers, and CDN Providers
+                                                                    Require: List of target domains X
+       III. DATA C OLLECTION , M ETHODOLOGY, AND                    Ensure: Structured protocol and cryptographic analysis
+                VALIDATION F RAMEWORK                                 dataset
+                                                                      1. Normalize all domains in X
+   The data collection process was performed using a com-             2. Remove duplicate entries
+bination of automated scripting, browser-based analysis, and          for all domain x ∈ X do
+packet-level validation to ensure accuracy and reliability of the         if x is invalid then
+results.                                                                      Skip domain
+   The experiments were conducted using Multiple tools and                    continue
+techniques were used to extract and validate TLS and protocol-            end if
+level security parameters.                                                if DNS resolution fails then
+                                                                              Mark domain as unreachable
+                                                                              continue
+A. Dataset Collection
+                                                                          end if
+   The dataset of analyzed domains was collected using two                3. Establish TLS connection in Chrome browser
+primary sources:                                                          Load target website
+  • A total of 31,884 domains were collected from the Tranco              Collect browser network security logs
+    domain ranking dataset (https://tranco-list.eu), which pro-           Extract:
+    vides a stable and research-oriented list of highly visited           Negotiated TLS version
+    Internet domains.                                                     Cipher suites
+  • A total of 127 domains, including financial institutions,
+                                                                          Key exchange mechanism
+    Regional Rural Banks (RRBs), Public Sector Banks,                     5. Retrieve and parse X.509 certificate chain
+    Payment Banks (PBs), Local Area Banks (LABs), Private                 Extract:
+    Sector Banks, Small Finance Banks (SFBs), and foreign                 Subject Public key algorithm
+    banks with a banking presence in India, were collected                Certificate key size
+    from the official Reserve Bank of India (RBI) web-                    Certificate signature algorithm
+    site (https://www.rbi.org.in/scripts/banklinks.aspx), which           4. Perform HTTPS header, CDN, Web server
+    lists authorized banking institutions operating in India.         provider analysis from the response header in the
+                                                                      network logs
+   The collected domains were merged to form a broader                    Extract :
+dataset representing multiple layers of critical Internet infras-         HTTP protocol version
+tructure.                                                                 Detect CDN provider from response headers
+                                                                          Web server information
+B. Sector-wise Distribution of Collected Domains                          Alt-Svc headers
+                                                                          if Alt-Svc contains HTTP/3 advertisement then
+   A presentation sample of sector wise distribution of col-                  Mark HTTP/3 support as YES
+lected domains is shown in Table II. The dataset includes                 else
+domains from critical sectors such as banking and finance,                    Mark HTTP/3 support as NO
+government services, defense, and energy infrastructure, as               end if
+well as user-centric platforms including e-commerce, social               if Post-quantum or hybrid cryptography is detected then
+media, and digital content services.                                          Assign LOW HNDL risk
+   In addition, technology-driven sectors such as cloud com-              else if Classical cryptography is detected then
+puting and IT services were incorporated to reflect modern                    Assign HIGH HNDL risk
+Internet ecosystems. This diverse sectoral distribution enables           else
+a comprehensive analysis of security configurations and cryp-                 Assign UNKNOWN HNDL risk
+tographic deployments across heterogeneous environments,                  end if
+ranging from enterprise-grade systems to large-scale public               Aggregate all extracted measurements
+platforms.                                                                Store results in structured CSV dataset
+   The inclusion of both traditional infrastructure and emerging      end for
+digital services ensures that the dataset captures a realistic        return Final analysis dataset
+and holistic view of current Internet security practices across
+32,011 actively analyzed domains.
+                                                                           TABLE II
+                                                 E XAMPLE OF S ECTOR - WISE D ISTRIBUTION OF 32,011 D OMAINS
+
+Sector                                   Domains                          Example Domains
+
+Banking & Finance (BFSI)                 183                              sbi.bank.in, hdfc.bank.in, icici.bank.in, axis.bank.in, kotak.bank.in, unionbankofindia.bank.in,
+                                                                          yes.bank.in, rbl.bank.in, idfcfirst.bank.in, pnb.bank.in, jkb.bank.in, citi.com, hsbc.bank.in,
+                                                                          airtelpayments.bank.in,      paytm.bank.in      tbank.ru,     sberbank.ru,    citizensbank.com,
+                                                                          otpbank.ru,    halykbank.kz,      akbank.com,     pochtabank.ru,     akbank.com,     bankofscot-
+                                                                          land.co.uk, hellobank.fr, kiwibank.co.nz,sbishinseibank.co.jp,apobank.de, primbank.ru,
+                                                                          rabobank.com.au,bankofireland.com, alfabank.ru, southstatebank.com, reisebank.de, bankof-
+                                                                          cyprus.com, bcs-bank.ru, landbank.com, axosbank.com,privatbankar.hu, bankofamerica.com
+                                                                          etc
+
+Government & Public Services             921                              india.gov.in, passportindia.gov.in, pmindia.gov.in,        niti.gov.in,   upsc.gov.in,   drdo.gov.in,
+                                                                          mha.gov.in, mea.gov.in, pib.gov.in, gst.gov.in etc
+
+Defence & Military                       328                              drdo.gov.in, mod.gov.in, joinindianarmy.nic.in, nsg.gov.in, crpf.gov.in etc
+
+IT & Software / Technology Platforms     241                              tcs.com, infosys.com, wipro.com, microsoft.com, oracle.com, ibm.com, zoho.com, browser-
+                                                                          stack.com etc
+
+Cloud / Hosting / Security               468                              aws.amazon.com, cloudflare.com, akamai.com, digitalocean.com etc
+
+Education & EdTech                       727                              iitd.ac.in, iitb.ac.in, iitk.ac.in, vit.ac.in, jnu.ac.in, du.ac.in, bits-pilani.ac.in, byjus.com, un-
+                                                                          academy.com, physicswallah.live etc
+
+E-commerce & Retail                      351                              flipkart.com, ajio.com, meesho.com, nykaa.com, bigbasket.com, pepperfry.com, lenskart.com
+                                                                          etc
+
+Logistics & Travel                       94                               delhivery.com, dtdc.in, xpressbees.com, ecomexpress.in, shadowfax.in, porter.in, shiprocket.in,
+                                                                          irctc.co.in, makemytrip.com etc
+
+FinTech & Payments                       128                              razorpay.com, phonepe.com, paytm.com, bharatpe.com, cashfree.cometc
+
+Insurance & Financial Services           112                              hdfclife.com, starhealth.in, policybazaar.com, bajajallianz.com etc
+Healthcare & Pharma                      385                              apollohospitals.com, practo.com, pharmeasy.in, cipla.com, sunpharma.com, drreddys.com, pfiz-
+                                                                          erindia.com etc
+Media & Digital Content                  722                              ndtv.com, thehindu.com, timesofindia.indiatimes.com, news18.com, aajtak.in, hotstar.com, net-
+                                                                          flix.com etc
+
+Social Media Platforms                   42                               facebook.com, instagram.com, x.com, linkedin.com, reddit.com, discord.com, snapchat.com,
+                                                                          threads.com etc
+
+Search Engines                           18                               google.com, bing.com, yahoo.com, duckduckgo.com, yandex.com etc
+
+Telecom & Networking                     36                               airtel.in, jio.com, bsnl.co.in, ericsson.com etc
+
+Energy & Critical Infrastructure         61                               ntpc.co.in, iocl.com, adanipower.com, npcil.nic.in etc
+
+Legal / Advisory / Enterprise Services   76                               pwc.in, deloitte.com, kpmg.com, trilegal.com etc
+
+Others (Misc)                            27118                            github.com, stackoverflow.com, medium.com, quora.com etc
+
+
+
+
+C. Automated TLS Parameter and Certificate Extraction using                      to enforce secure communication and initiate a TLS handshake
+python                                                                           under realistic browser conditions. Chrome performance logs
+                                                                                 were enabled and collected for every visited domain. From
+  Custom Python scripts (depicted in the Algorithm 1) were
+                                                                                 these logs, only Network.responseReceived events
+developed to perform large-scale scanning and data extraction
+                                                                                 were processed. Each response was filtered to ensure that only
+across thousands of domains. The implementation utilized
+                                                                                 URLs belonging to the target domain or its subdomains were
+multiple libraries and tools, including:
+                                                                                 considered.
+  • Selenium WebDriver for browser-based TLS inspection                             For each valid network response, the securityDetails
+  • OpenSSL for handshake-level cryptographic analysis                           field was extracted. This field provides TLS-specific metadata
+  • cURL for HTTP protocol and CDN detection                                     such as the negotiated TLS protocol version, cipher suite, key
+  • socket, subprocess, threading for network communica-                         exchange method, key exchange group and HTTP protocol.
+    tion and parallel execution                                                     To avoid failed scan, before scanning each domain, the
+  The browser-based component was implemented using Sele-                        browser was reset to a blank page, old performance logs were
+nium WebDriver with the Chrome DevTools Protocol (CDP).                          cleared, Chrome cache was disabled through CDP, and service
+Each domain was accessed using the HTTPS scheme in order                         worker bypass was enabled. This ensured that the collected
+TLS parameters reflected fresh network communication rather        OpenSSL TLS probing, certificate extraction, cURL-based
+than cached browser responses.                                     HTTP and CDN analysis, risk assessment, and CSV storage.
+   For deeper cryptographic analysis, an OpenSSL-based prob-       Each scanned domain produces a structured row containing the
+ing module was implemented. The script used openssl                domain name, scan status, TLS version, cipher suite, key ex-
+s_client to establish TLS connections with each target             change mechanism, handshake signature algorithm, certificate
+server on port 443 using Server Name Indication (SNI). The         signature algorithm, subject public key algorithm, certificate
+handshake output was parsed to extract the negotiated TLS          key size, HTTP/3 support, Alt-Svc value, web server, and
+version, cipher suite, key exchange mechanism, and handshake       CDN provider.
+signature algorithm.                                                  It is important to note that the extracted TLS parameters
+   Certificate details were extracted using openssl x509           represent negotiated values. These values are not solely de-
+for detailed parsing. The parsed certificate output was used to    termined by the server. During the TLS handshake, the client
+extract the certificate signature algorithm.                       advertises supported cipher suites and key exchange groups,
+   The socket library was used before TLS probing to ver-          and the server selects one mutually compatible configura-
+ify whether a domain resolves successfully. The function           tion. Therefore, the observed cipher suite and key exchange
+socket.getaddrinfo() was used with port 443 and                    mechanism depend on both client-side configuration, including
+stream socket type. If DNS resolution failed, the domain was       browser, operating system, and cryptographic libraries, and
+skipped. This step prevented unnecessary TLS and HTTP              server-side TLS policy.
+probing against invalid or unreachable domains.                       By combining Selenium-based browser measurement with
+   The subprocess library was used to execute external tools       OpenSSL and cURL-based active probing, the methodology
+such as OpenSSL and cURL from within Python. A wrapper             captures both realistic user-facing TLS behavior and additional
+function was implemented around subprocess.run() to                cryptographic deployment characteristics required for large-
+capture standard output and standard error, enforce execution      scale security analysis.
+timeouts, and return structured status information. Timeout           1) Validation using Wireshark: To ensure correctness of the
+handling was included to prevent the scanner from blocking         extracted data, packet-level validation was performed using
+indefinitely on slow or unresponsive domains. A retry mecha-       Wireshark. TLS handshakes were captured and analyzed to
+nism was also implemented so that timed-out commands could         verify:
+be attempted again before being marked as failed.                     • ClientHello and ServerHello messages
+   The cURL component was used for HTTP-layer and in-                 • Negotiated cipher suites
+frastructure analysis. For each domain, cURL was invoked              • Supported cipher suites
+over HTTPS with header-only mode, redirection support,                • Key exchange groups
+connection timeout, maximum execution time, and custom                • TLS version agreement
+output formatting. The final response headers were parsed after
+                                                                      This validation step ensured that the values extracted
+following redirects. From these headers, the script extracted
+                                                                   through automated scripts accurately matched the actual
+the Alt-Svc header, server header, HTTP protocol version,
+                                                                   network-level communication.
+and CDN-related indicators.
+                                                                      2) Verification using Google Chrome Browser Developer
+   HTTP/3 support was inferred by checking whether the
+                                                                   Tools: In addition to automated and packet-level analysis,
+Alt-Svc header contained an h3 advertisement. If such
+                                                                   manual verification was performed using Chrome Developer
+an entry was present, the domain was marked as support-
+                                                                   Tools. The security panel was used to inspect:
+ing HTTP/3/QUIC. Otherwise, the HTTP version reported
+                                                                      • TLS version and connection security
+by cURL or the final HTTP status line was mapped to
+                                                                      • Negotiated cipher suites
+HTTP/1.0, HTTP/1.1, HTTP/2, or HTTP/3. CDN detection
+                                                                      • Certificate details and key sizes
+was performed using heuristic matching of known response
+header patterns associated with providers such as Cloudflare,         This helped confirm that the extracted results were consis-
+Akamai, Fastly, AWS CloudFront, Google Cloud CDN, Azure            tent with real-world browser behavior and security indicators.
+CDN, Imperva, and Sucuri.
+   To support large-scale scanning, the framework used mul-                       IV. R ESULTS AND A NALYSIS
+tithreading through Python’s ThreadPoolExecutor. Each                This section presents the observed deployment patterns and
+domain was submitted as an independent scanning task, al-          security posture across the analyzed protocols.
+lowing multiple TLS and HTTP probes to run concurrently.
+The maximum number of parallel workers was configured as           A. Quantum Analysis of Protocol Distribution Across Col-
+50. Since multiple threads write results to the same CSV file,     lected Domains
+a threading.Lock() object was used to ensure thread-                 The analysis of collected domains reveals that multiple
+safe file writing. This prevented concurrent write conflicts and   secure communication protocols are actively deployed across
+preserved the integrity of the output dataset.                     the Internet. TLS 1.3 emerges as the most dominant protocol,
+   The complete scanning pipeline follows the sequence:            observed in 16,779 domains, indicating widespread adoption
+domain normalization, domain validation, DNS resolution,           of modern and security-hardened cryptographic standards. In
+                           TABLE III                               tion. It relies on classical key agreement mechanisms tightly
+P ERCENTAGE D ISTRIBUTION OF TLS AND QUIC (HTTP/3) P ROTOCOLS      coupled within cipher suites, limiting extensibility. In contrast,
+          Protocol       Version        Percentage (%)
+                                                                   post-quantum algorithms such as ML-KEM (Kyber) follow a
+            TLS          TLSv1.3            52.41%
+                                                                   Key Encapsulation Mechanism (KEM) paradigm and intro-
+            TLS          TLSv1.2            15.70%                 duce significantly larger key sizes. For example, Kyber-based
+           QUIC      TLSv1.3 (HTTP/3)       31.89%                 hybrid key shares (832–1,216 bytes) are substantially larger
+                                                                   than classical schemes such as X25519 (32 bytes), leading
+                                                                   to potential packet fragmentation and increased transmission
+contrast, TLS 1.2 is still present in 5,024 domains, primarily     overhead.
+associated with legacy systems and backward compatibility             Furthermore, the rigid handshake structure and higher la-
+requirements. Additionally, QUIC, implemented via HTTP/3,          tency (2-RTT) of TLS 1.2 make it unsuitable for hybrid
+is observed in 10,208 domains. Since HTTP/3 operates over          post-quantum key exchange integration. In contrast, TLS
+QUIC and integrates TLS 1.3 directly within its transport layer,   1.3 introduces a flexible handshake using the key_share
+all HTTP/3-enabled services were classified under QUIC-            extension, enabling support for hybrid mechanisms such as
+based communication in this study.                                 X25519 combined with ML-KEM [16]. As a result, TLS
+   TLS 1.3 introduces several architectural improvements over      1.3 provides the necessary architectural foundation for post-
+earlier protocol versions, including the removal of outdated       quantum cryptography.
+cryptographic options, simplification of the handshake process,       Recent deployments have begun adopting hybrid post-
+and enforcement of ephemeral key exchange mechanisms,              quantum key exchange mechanisms to ensure security against
+thereby enhancing forward secrecy and resistance against           both classical and quantum adversaries [21], [22]. QUIC
+classical network attacks [16]. However, despite these ad-         further facilitates this transition due to its flexible design and
+vancements, upgrading to TLS 1.3 does not fully address long-      faster handshake capabilities, allowing easier integration of
+term quantum security concerns. Both TLS 1.2 and TLS 1.3           evolving cryptographic primitives.
+if continue to rely on conventional public-key cryptographic          However, a significant portion of Internet infrastructure still
+algorithms for certificate authentication and key establishment,   relies on legacy protocols such as TLS 1.2, highlighting a
+then it is computationally vulnerable to quantum algorithms        gap between protocol evolution and real-world deployment.
+such as Shor’s algorithm, capable of breaking RSA and elliptic     Achieving full quantum resilience will therefore require a
+curve cryptography [2].                                            gradual but complete transition toward TLS 1.3 and QUIC-
+   1) TLS 1.2 vs TLS 1.3 Limitations of TLS 1.2 for QUIC           based architectures with native support for post-quantum cryp-
+protocol and Post-Quantum Cryptography : TLS 1.2, defined          tography.
+in RFC 5246, was designed for classical cryptographic envi-           2) Device-wise TLS Configuration Analysis Using Chrome
+ronments and supports mechanisms such as RSA and Diffie–           Developer Tools: To validate protocol deployment one obser-
+Hellman (DH), for key exchange, along with RSA or ECDSA            vation was observed at the client level, the security parameters
+for authentication [17]. In practice, legacy configurations such   of selected domains was analyzed using Chrome Developer
+as RSA-based key exchange are still observed, which lack           Tools (Security tab) across multiple devices.
+forward secrecy and are vulnerable to quantum attacks.                Device 1 Observation: Figure 1 illustrates the connec-
+   TLS 1.3 introduces a simplified and more secure design by       tion to the banking website (icici.bank.in) was established
+enforcing ephemeral key exchange (e.g., X25519, secp256r1),        using QUIC, with modern cryptographic parameters including
+ensuring forward secrecy by default [16]. It removes legacy        X25519 for key exchange and AES-256-GCM as the cipher.
+algorithms such as static RSA and CBC-based cipher suites,         This configuration reflects a secure and optimized connection
+and supports only authenticated encryption schemes like AES-       leveraging QUIC with integrated TLS 1.3 [19].
+GCM and ChaCha20-Poly1305. Additionally, TLS 1.3 reduces
+handshake latency from 2-RTT (in TLS 1.2) to 1-RTT, signif-
+icantly improving performance.
+   At the transport layer, both TLS 1.2 and TLS 1.3 are
+traditionally deployed over TCP, which introduces connection
+setup delays and suffers from head-of-line (HOL) block-
+ing. QUIC, used in HTTP/3, addresses these limitations by
+operating over UDP and integrating TLS 1.3 directly into
+its transport layer [18]–[20]. This enables faster connection
+establishment, eliminates HOL blocking through independent
+streams, and improves both performance and privacy. Due to
+                                                                   Fig. 1. Device 1: QUIC with TLS 1.3 and modern cipher suite observed
+these architectural requirements, TLS 1.2 is not supported in      using Chrome Developer Tools
+QUIC.
+   Despite these improvements, TLS 1.2 remains fundamen-             Device 2 Observation: On a different device, the same
+tally incompatible with post-quantum cryptographic integra-        domain (icici.bank.in) was observed to use TLS 1.2, with
+ECDHE-RSA as the key exchange mechanism and AES-128-                     tructure, compatibility requirements, regulatory dependencies,
+GCM as the cipher suite. Despite supporting secure commu-                and the high cost of upgrading production environments.
+nication, this configuration represents a fallback to an earlier         Many financial and government systems prioritize stability
+TLS version [17].                                                        and compliance over rapid technological transition, resulting
+                                                                         in gradual migration toward TLS 1.3 rather than immediate
+                                                                         replacement. NIST also emphasizes that migration to TLS 1.3
+                                                                         provides significant security improvements and helps mitigate
+                                                                         vulnerabilities associated with TLS 1.2 [27]–[29].
+                                                                            From a security perspective, TLS 1.2 supports a wider
+                                                                         range of cryptographic mechanisms, including RSA-based
+                                                                         key exchange and older Diffie–Hellman configurations, which
+                                                                         increase exposure to weak key exchange and downgrade sce-
+                                                                         narios [17], [30], [31]. These weaknesses have been exploited
+                                                                         in several well-documented attacks such as BEAST, POODLE,
+Fig. 2. Device 2: TLS 1.2 fallback with legacy-compatible cipher suite   Lucky13, and Logjam, which target legacy cipher modes,
+observed using Chrome Developer Tools
+                                                                         downgrade mechanisms, and lack of forward secrecy [30],
+   Figure 2 shows the variation in TLS versions across devices           [32]–[34].
+indicates that protocol negotiation is influenced by client-                TLS 1.3 was specifically designed to eliminate these vul-
+side factors such as browser version, operating system, and              nerabilities. As a result, no widely exploited practical attacks
+supported cryptographic capabilities. During the handshake               comparable to TLS 1.2 vulnerabilities have been observed
+process, the server selects the highest mutually supported               against TLS 1.3 in real-world deployments [16], [35].
+protocol version between client and server [16].                            Despite these improvements, both TLS 1.2 and TLS 1.3
+   This demonstrates that even when servers support modern               remain dependent on classical public-key cryptographic algo-
+protocols such as QUIC and TLS 1.3, clients may still operate            rithms for authentication, which are vulnerable to quantum
+over TLS 1.2 due to compatibility constraints. This highlights           attacks. Shor’s algorithm can efficiently break these crypto-
+the coexistence of modern and legacy protocol deployments in             graphic assumptions, enabling future adversaries to decrypt
+real-world environments. Although both devices ensure secure             captured encrypted traffic under the Harvest-Now-Decrypt-
+communication in practice, TLS 1.3 provides a higher level               Later (HNDL) model [2], [4].
+of security due to enforced modern cryptographic standards,                 The risk is particularly critical in high-value sectors. ENISA
+simplified handshake, and resistance to downgrade attacks.               reports that public administration accounted for 19% of ob-
+Therefore, Device 1 is more secure compared to Device 2.                 served incidents, while the financial sector represented 8%
+   From a quantum security perspective, this variation intro-            in recent threat landscape analyses [36], [37]. Additionally,
+duces a critical concern. Even when servers support advanced             488 publicly reported incidents were recorded in the financial
+protocols, client-side limitations may force fallback to TLS             sector between 2023 and 2024, including multiple large-scale
+1.2, which relies on classical cryptographic algorithms. These           DDoS attacks [38]. In the public administration sector, data
+algorithms, including the RSA and elliptic curve cryptography            breaches accounted for 17.4% of incidents, highlighting the
+used in ECDHE, are computationally vulnerable to quantum                 impact of confidentiality failures [39].
+attacks such as the Shor algorithm [2].                                     In practical terms, compromise of TLS-protected commu-
+   This inconsistency implies that achieving quantum re-                 nication in these sectors could expose credentials, financial
+silience is not solely dependent on server-side upgrades, but            transactions, operational data, and citizen records, leading to
+also requires client-side modernization and widespread adop-             fraud, service disruption, identity theft, and loss of trust. The
+tion of post-quantum cryptographic mechanisms. [23]–[26]                 combination of high attack frequency and continued reliance
+Without such end-to-end upgrades, communication systems                  on classical cryptography significantly increases long-term
+remain exposed to long-term threats such as Harvest-Now-                 risk.
+Decrypt-Later (HNDL) attacks, where encrypted data inter-                   Overall, while TLS 1.3 improves security and reduces clas-
+cepted today may be decrypted in the future using quantum                sical attack surfaces, it does not inherently provide quantum
+computing capabilities [21].                                             resistance. Achieving true quantum resilience requires the inte-
+                                                                         gration of post-quantum or hybrid cryptographic mechanisms
+B. Sector-wise TLS Version Distribution and Quantum Vulner-              across both server and client ecosystems. Without such co-
+ability Analysis                                                         ordinated adoption, critical infrastructure remains exposed to
+  Figure 3 reveals that although TLS 1.3 adoption is dominant            both present-day threats and future quantum-enabled attacks.
+across most sectors, a proportion of web servers still operate
+using TLS 1.2, particularly in critical sectors such as Banking,         C. Quantum Security Analysis of Cipher Suites and key ex-
+Government, Defence, Telecom, and Energy.                                changes
+  The continued presence of TLS 1.2 in these sectors can                    Transport Layer Security establishes secure communication
+be attributed to practical constraints including legacy infras-          through a handshake process that negotiates cryptographic
+                                 Fig. 3. Sector-wise TLS 1.2 and TLS 1.3 Distribution of collected domains
+
+
+
+parameters between the client and the server. During the               through the use of authenticated encryption algorithms such
+TLS handshake, the client first sends a ClientHello message            as AES-GCM and ChaCha20, along with forward secrecy
+containing supported protocol versions and cipher suites. The          mechanisms like ECDHE. However, despite strong symmetric
+server then responds with a ServerHello message selecting              encryption, all cipher suites rely on classical public-key cryp-
+a specific cipher suite. The server subsequently provides its          tographic mechanisms for key exchange and authentication.
+digital certificate for authentication, which is typically based       These include RSA and elliptic-curve-based algorithms, which
+on RSA or ECDSA public-key cryptography. [40]                          are vulnerable to quantum attacks [2].
+   After authentication, a key exchange mechanism such as                 As a result, while the majority of cipher suites are classified
+Elliptic Curve Diffie–Hellman Ephemeral (ECDHE) or Diffie–             as strong in the classical security model, they are not secure
+Hellman Ephemeral (DHE) is used to establish a shared                  in the presence of quantum adversaries. Weak classifications
+secret between the client and the server. This shared secret is        within the classical model are primarily associated with legacy
+then processed through a key derivation function to generate           constructions such as CBC-mode encryption and SHA-1-based
+symmetric session keys. Once these keys are derived, all subse-        authentication. This analysis demonstrates that current TLS
+quent communication is encrypted using symmetric encryption            deployments achieve high levels of security against present-
+algorithms such as AES-GCM or ChaCha20-Poly1305.                       day threats but lack long-term resilience, reinforcing the need
+   1) TLS Cipher Suite Security Classification : The classi-           for post-quantum cryptographic cipher suites integration. It
+fication of TLS cipher suites (Table IV) highlights a clear            is important to note that the observed cipher suites are not
+distinction between classical and quantum security properties.         inherently insecure. They provide strong security against clas-
+Most observed cipher suites provide strong classical security          sical adversaries through authenticated encryption and forward
+                           TABLE IV                                                                TABLE V
+  Q UANTUM S ECURITY A NALYSIS OF O BSERVED TLS C IPHER S UITES            P ERCENTAGE D ISTRIBUTION OF K EY E XCHANGE G ROUPS WITH
+                                                                                           Q UANTUM S ECURITY I MPACT
+ Cipher Suite                     Domains     Enc.    Quantum Im-
+                                                      pact              Key Exchange         Percentage (%)       Quantum Impact
+ TLS AES 256 GCM SHA384            19837    AES-256   Grover:   128-    RSA                      0.09%               Vulnerable
+                                                      bit
+
+ TLS AES 128 GCM SHA256             6319    AES-128   Grover: 64-bit    prime256v1 (P-256)       10.33%               Vulnerable
+
+ TLS CHACHA20 POLY1305 SHA256       127     ChaCha20 Grover:    128-
+                                                                        secp384r1                1.40%                Vulnerable
+                                                     bit
+
+ ECDHE-RSA-AES128-GCM-SHA256        2305    AES-128   Shor    break;    secp521r1                0.71%                Vulnerable
+                                                      Grover: 64-bit
+
+ ECDHE-RSA-AES256-GCM-SHA384        2031    AES-256   Shor   break;     X25519                   38.15%               Vulnerable
+                                                      Grover: 128-
+                                                      bit
+                                                                        X25519MLKEM768           49.30%       Hybrid (Quantum Resistant)
+ ECDHE-ECDSA-AES128-GCM-SHA256      133     AES-128   Shor    break;
+                                                      Grover: 64-bit
+                                                                        X448                     0.01%                Vulnerable
+ ECDHE-ECDSA-AES256-GCM-SHA384      174     AES-256   Shor   break;
+                                                      Grover: 128-
+                                                      bit
+
+ ECDHE-ECDSA-CHACHA20-POLY1305      482     ChaCha20 Shor   break;
+                                                     Grover: 128-         Despite its advantages, hybrid cryptography presents several
+                                                     bit
+                                                                       limitations. Firstly, PQC algorithms are relatively recent and
+ ECDHE-RSA-AES256-SHA                17     AES-256   Shor break       lack the extensive real-world validation that classical algo-
+ ECDHE-RSA-AES256-SHA384             60     AES-256   Shor break       rithms have undergone, leaving room for potential undiscov-
+ ECDHE-RSA-CHACHA20-POLY1305        311     ChaCha20 Shor break        ered cryptanalytic vulnerabilities [41]. Secondly, the increased
+ DHE-RSA-AES128-GCM-SHA256           3      AES-128   Shor    break;
+                                                                       complexity of hybrid implementations may introduce software
+                                                      Grover: 64-bit   defects and expose systems to side-channel attacks, resulting
+ DHE-RSA-AES256-GCM-SHA384           12     AES-256   Shor   break;    in unintended information leakage [40]. Thirdly, the “harvest
+                                                      Grover: 128-     now, decrypt later” threat model remains a concern, wherein
+                                                      bit
+                                                                       adversaries may store encrypted data today and decrypt it in
+ AES 256 CBC SHA1                    1      AES-256   Weak             the future as more advanced computational capabilities emerge
+                                                      classical;
+                                                      Grover:128 bit   [2]. Additionally, downgrade attacks may coerce systems into
+                                                                       reverting to classical-only cryptographic modes, thereby un-
+                                                                       dermining the intended quantum resistance [16].
+secrecy. However, they are not resistant to quantum attacks               Consequently, while hybrid key exchange mechanisms do
+due to their reliance on classical public-key cryptographic            not provide absolute quantum security, they represent a sig-
+mechanisms.                                                            nificant advancement toward quantum-resilient communica-
+   2) TLS Key Exchange Security Classification : The study             tion by combining classical and post-quantum cryptographic
+shows that nearly half of the observed key exchange mech-              primitives, ensuring robustness even if one component is
+anisms (49.3%) demonstrate quantum-resistant properties                compromised [22], [41].
+through hybrid post-quantum cryptography, while a slightly                3) Packet-Level Validation Using Wireshark: Packet-level
+larger portion (50.7%) remains vulnerable to quantum attacks.          inspection of domain: www.google.com using Wireshark re-
+   This table V highlights that the current Internet ecosystem is      veals the detailed behavior of the TLS 1.3 handshake process.
+in a transitional phase towards quantum security. Hybrid key           During the Client Hello phase (Fig: 4), the client advertises
+exchange mechanisms offer a robust and practical approach              a list of supported cipher suites and cryptographic groups
+for mitigating emerging quantum threats; however, they cannot          (supported groups extension). These include classical elliptic-
+be considered absolutely secure or entirely quantum-proof. In          curve groups such as X25519 and secp256r1, along with
+cryptographic systems, absolute security is unattainable due to        hybrid post-quantum groups such as X25519MLKEM768.
+the continuous evolution of attack methodologies and potential            The Server Hello message in Fig. 5 indicates the final
+implementation weaknesses. Hybrid key exchange integrates              selection of the cipher suite and key exchange group based
+classical cryptographic techniques, such as Elliptic Curve             on the intersection of client-supported and server-supported
+Diffie–Hellman (ECDH), with post-quantum cryptographic                 configurations. In the observed capture, the negotiated cipher
+(PQC) algorithms [22], [41], such as ML-KEM (Kyber),                   suite is TLS AES 128 GCM SHA256, and the selected key
+thereby establishing a dual-layered security framework. This           exchange group is X25519MLKEM768.
+design ensures that even if quantum adversaries compromise                4) Quantum Security Analysis of Certificate Algorithms:
+the classical component, the PQC component preserves the               The digital certificates of the target domains were analyzed
+confidentiality of the communication.                                  to extract cryptographic properties, specifically the certificate
+      Fig. 4. TLS 1.3 Client Hello observed (www.google.com) in Wireshark showing supported cipher suites and supported key exchange groups
+
+
+
+
+Fig. 5. TLS 1.3 Server Hello observed (www.google.com) in Wireshark indicating Negotiated cipher suite TLS AES 128 GCM SHA256 and Negotiated
+Key Exchange
+
+
+
+
+                       Fig. 6. Supported TLS Signature Algorithms Observed domain: www.google.com in Wireshark Capture
+                             TABLE VI                                                         TABLE VII
+    D ISTRIBUTION OF C ERTIFICATE S IGNATURE A LGORITHMS WITH                    I NFRASTRUCTURE S ECURITY D EPLOYMENT
+                   Q UANTUM S ECURITY I MPACT
+                                                                               Component    Observed Providers
+     Signature Algorithm        Percentage Quantum Security Status             CDN          Cloudflare, AWS CloudFront,
+                                                                                            Google Global Edge, Akamai,
+     PKCS #1 SHA-256 with RSA    54.05%       Not Quantum-Safe                              Fastly
+                                                                               Web Server   Apache, Nginx, Cloudflare, Hidden
+     PKCS #1 SHA-512 with RSA     2.85%       Not Quantum-Safe                              / Obfuscated
+                                                                               WAF          Cloudflare WAF, Akamai WAF,
+     X9.62 ECDSA with SHA-256    42.32%       Not Quantum-Safe
+                                                                                            Imperva WAF, Sucuri WAF
+     X9.62 ECDSA with SHA-384     0.68%       Not Quantum-Safe
+
+     X9.62 ECDSA with SHA-512     0.11%       Not Quantum-Safe
+                                                                        Their presence is an important part of modern Internet de-
+                                                                     fense architecture. However, these components do not directly
+signature algorithm and the public key size.                         address the cryptographic challenges introduced by future
+   The signature algorithm in Table VI was identified from           quantum computing. They primarily enhance availability and
+the X.509 certificate field signatureAlgorithm, which specifies      operational security, whereas the long-term confidentiality and
+the cryptographic algorithm used by the Certificate Authority        authenticity of TLS communications depend on the underlying
+(CA) to sign the certificate. Commonly observed algorithms           cryptographic algorithms deployed within the protocol itself
+include PKCS #1 RSA with SHA-256 and ECDSA with SHA-                 [2], [16], [41].
+256/384/512 [42]. These algorithms reflect the integrity and
+authenticity mechanism of the certificate.                           E. CDN, Webserver Infrastructure and Quantum Security Sta-
+   The key size was observed from the Subject Public Key             tus
+Info field of the certificate, which contains the public key
+                                                                        The distribution of CDN providers across the analyzed
+and its associated parameters. For RSA-based certificates, key
+                                                                     domains is summarized in Table VIII.
+sizes such as 2048-bit, 3072-bit, and 4096-bit were observed,
+                                                                        The analysis of CDN providers VIII reveals varying
+whereas elliptic curve certificates typically used 256-bit and
+                                                                     levels of post-quantum cryptographic (PQC) readiness. Ma-
+384-bit keys [16]. Therefore, RSA and ECDSA-based certifi-
+                                                                     jor providers such as Cloudflare and AWS CloudFront have
+cate algorithms are not quantum-safe due to their reliance
+                                                                     already deployed hybrid post-quantum key exchange mecha-
+on problems vulnerable to Shor’s algorithm [2]. Larger key
+                                                                     nisms (x25519 with ML-KEM/Kyber), indicating strong readi-
+sizes improve classical security but do not ensure quantum
+                                                                     ness for future quantum threats [24], [45]. however, Cloudflare
+resistance and also no post-quantum algorithms were observed
+                                                                     implements hybrid post-quantum key exchange mechanisms
+in the dataset [41].
+   5) TLS Handshake Signature Algorithm Analysis using               in default mode to strengthen TLS security against future
+Wireshark: The TLS handshake was analyzed using Wireshark            quantum threats. however, hybrid mechanism X25519+ML-
+to observe the supported signature algorithms advertised by          KEM-768 is widely adopted in default mode across major
+the client in the signature algorithms extension. The cap-           browsers, including Chrome 131+, Firefox 132+ (desktop) and
+tured data includes multiple RSA and ECDSA-based algo-               145+ (Android), Safari 26+, Edge 131+, as well as Opera,
+rithms such as rsa pkcs1 sha256, rsa pss rsae sha256, and            Brave, and Tor Browser 15.0+. It is also supported system-
+ecdsa secp256r1 sha256. These algorithms represent the set           wide in modern Apple operating systems such as iOS 26 and
+of cryptographic options that can be used during certificate         macOS Tahoe 26. In addition to browsers, this hybrid approach
+verification in the TLS handshake process.                           is integrated into modern cryptographic libraries and tools,
+   From a quantum security perspective, all observed algo-           including Go 1.24+, OpenSSL 3.5.0+, Node.js (v24.5.0+ and
+rithms are based on RSA and elliptic curve cryptography,             v22.20.0+), BoringSSL, GnuTLS (with leancrypto or liboqs),
+which are vulnerable to Shor’s algorithm [2]. Therefore,             rustls 0.23.22+, and Botan 3.7.0+. It is also supported in
+despite being secure in classical environments, these algo-          server and networking software such as NGINX (compiled
+rithms are classified as not quantum-safe. The absence of post-      with OpenSSL 3.5+), Caddy 2.10.0+, Traefik, rpxy 0.9.4+,
+quantum signature schemes in the TLS handshake highlights            and implementations from Open Quantum Safe (liboqs and
+the current gap in quantum-resistant deployment in real-world        oqs-provider) [25]. Additionally, support is available in Zig
+Internet communication.                                              0.14.0+ and Cloudflare’s Go fork. Google Cloud CDN also
+                                                                     demonstrates hybrid PQC adoption in controlled or internal
+D. Infrastructure Security Components                                key exchange environments [46].
+   Content delivery networks (CDNs), web application fire-              In contrast, providers such as Akamai have also intro-
+walls (WAFs), and managed hosting infrastructures are widely         duced hybrid post-quantum key exchange mechanisms (e.g.,
+used to improve web security and classical resilience. These         X25519MLKEM768) within TLS 1.3 at the edge, enabling
+technologies help protect services through reverse proxying,         optional PQC support for client connections [47]. This reflects
+traffic filtering, geographic distribution, DDoS mitigation, and     an active transition phase, where NIST-standardized PQC
+application-layer inspection [43], [44].                             mechanisms are being gradually integrated into production en-
+                           TABLE VIII                                          F. Sector-wise Quantum Risk Heatmap
+            CDN P ROVIDERS WITH PQC READINESS S TATUS
+                                                                                  The quantum risk heatmap X highlights significant dispari-
+ Provider                 Percentage (%)            Key Exchange               ties in post-quantum readiness across different sectors.
+ Cloudflare                   37.97             ML-KEM Hybrid (Kyber)             Technology-driven sectors such as Cloud/CDN, Social Me-
+ AWS CloudFront                7.71               ML-KEM & ML-DSA              dia, and Search Engines demonstrate low quantum risk due
+ Google Cloud CDN / GFE        1.76               ML-KEM & ML-DSA
+ Akamai                        2.39                    ML-KEM                  to the adoption of hybrid post-quantum key exchange mecha-
+ Fastly                        3.17           ML-KEM(Kyber) in TLS 1.3         nisms (e.g., ML-KEM combined with X25519). These sectors
+ Azure CDN                     0.79             Depends on Partner CDN
+ Imperva                       0.67         Hybrid PQC (X25519MLKEM768)        are leading the transition toward quantum-resilient communi-
+ Sucuri                        0.16        (No Direct PQC Yet found,TLS 1.3)   cation.
+ Hidden / Not Detected        45.37                    Unknown
+                                                                                  In contrast, sectors such as BFSI, Government, Defence,
+                                                                               and Telecom exhibit high quantum risk due to continued
+                                                                               reliance on classical public-key cryptographic algorithms such
+vironments, although full-scale deployment is still ongoing [4],               as RSA and ECDSA. These algorithms are vulnerable to future
+[41], [47].                                                                    quantum attacks, particularly under the harvest-now-decrypt-
+    Similarly, Fastly has begun integrating x25519ML-KEM768                    later (HNDL) threat model. Enterprise and security-related
+into TLS 1.3 handshakes, indicating a transition toward                        services show a mixed trend, with modern transport protocols
+quantum-resistant infrastructure [48]. Imperva also demon-                     but limited adoption of post-quantum cryptography, indicating
+strates partial PQC readiness through hybrid TLS key ex-                       transitional deployment phases.
+change (X25519+ML-KEM-768), ensuring backward com-                                Overall, the heatmap reveals that quantum readiness is not
+patibility while enabling quantum-resistant connections when                   uniform and is strongly influenced by sector-specific priori-
+supported by clients [49]. Sucuri actively monitors develop-                   ties, with performance-driven platforms leading adoption and
+ments in post-quantum cryptography (PQC) and relies on mod-                    critical infrastructure lagging behind.
+ern, industry-standard TLS configurations and infrastructure
+practices through its security stack and upstream providers.                              V. D ISCUSSIONS AND C ONCLUSIONS
+While large-scale migration to PQC is still evolving across
+                                                                                  One of the key quantitative findings of this study is that
+the industry, Sucuri emphasizes protecting customer traffic
+                                                                               50.7% of the analyzed domains remain fully vulnerable to
+and maintaining alignment with current cryptographic best
+                                                                               quantum attacks due to their continued reliance on classical
+practices as part of its long-term security roadmap. [50].
+                                                                               cryptographic mechanisms, while 49.3% demonstrate partial
+    A significant portion of domains rely on hidden or uniden-                 post-quantum readiness through the deployment of hybrid
+tified CDN configurations, making their quantum readiness                      key exchange mechanisms. These results indicate that the
+difficult to assess. Overall, these observations highlight that                Internet ecosystem is currently in a transitional phase of post-
+while leading CDN providers are actively progressing toward                    quantum cryptographic (PQC) adoption. A major driver of this
+quantum-safe infrastructure, widespread adoption across the                    transition is the growing deployment of ML-KEM-768 (Kyber-
+Internet remains incomplete and uneven [4], [41].                              768), standardized by NIST under FIPS 203. Its favorable
+    Table IX shows that a significant portion of the observed in-              balance between security and performance, combined with
+frastructure is either hidden or served through CDN and proxy                  integration into modern TLS implementations, browsers, cloud
+layers, indicating that modern web architectures increasingly                  platforms, and content delivery networks, has enabled practical
+obscure origin server details for security and performance                     Internet-scale deployment. Previous studies and large-scale
+optimization.                                                                  deployments by providers such as Google and Cloudflare
+    NGINX does not natively implement post-quantum cryp-                       [25], [53] have further demonstrated that hybrid key exchange
+tography; instead, hybrid PQC support is enabled through un-                   schemes based on X25519 and ML-KEM-768 introduce min-
+derlying cryptographic libraries such as OpenSSL (version ≥                    imal performance overhead while providing protection against
+3.5) or the Open Quantum Safe (OQS) provider, highlighting                     both classical and quantum adversaries.
+that PQC adoption in web servers is largely dependent on                          Despite the availability of standardized PQC algorithms,
+external TLS implementations rather than the server software                   including ML-KEM (FIPS 203), ML-DSA (FIPS 204), and
+itself [51]. Microsoft has introduced post-quantum crypto-                     SLH-DSA (FIPS 205), large-scale deployment remains in-
+graphic (PQC) support in Windows Server 2025, Windows                          complete. The primary barriers are no longer the absence of
+11, and .NET 10 through the integration of NIST-standardized                   suitable cryptographic standards but the operational and com-
+algorithms such as ML-KEM and ML-DSA. These algorithms                         patibility challenges associated with migration. Many Internet-
+enable quantum-resistant key exchange and digital signatures,                  facing systems continue to rely on legacy hardware, software,
+respectively, and are designed to mitigate emerging threats                    and security appliances that require extensive testing, vali-
+such as ”harvest now, decrypt later.” However, current de-                     dation, and interoperability assessment before cryptographic
+ployment follows a hybrid approach, combining classical and                    upgrades can be deployed. In addition, PQC adoption is
+post-quantum mechanisms to ensure backward compatibility                       closely tied to support within cryptographic libraries, oper-
+and gradual ecosystem transition [52].                                         ating systems, browsers, and application frameworks, causing
+                                                                     TABLE IX
+                           P ERCENTAGE D ISTRIBUTION OF O BSERVED W EB S ERVER I NFRASTRUCTURE WITH Q UANTUM R EADINESS
+
+ Category                Technology                                    Percentage (%)                                                 PQC Readiness
+ Web Server              Apache (all variants)                             16.25%       Classical ;(Dependent on underlying TLS libraries such as OpenSSL; PQC possible via hybrid extensions)
+ Web Server              Nginx (all variants)                              19.37%               Classical; ( Hybrid PQC supported when compiled with OpenSSL ≥ 3.5 or OQS provider)
+ Web Server              Microsoft IIS                                      1.09%              Classical; (Hybrid PQC support≥ Windows server 2025 , Windows 11 ; and future updates)
+ Web Server              LiteSpeed, Caddy, Kestrel, Gunicorn                1.16%                  (Hybrid PQC support experimental; e.g., Caddy via Go TLS hybrid implementations)
+ CDN / Edge              Cloudflare                                        35.93%                                         (default X25519MLKEM768 in TLS 1.3)
+ CDN / Edge              CloudFront, Akamai, GFE, Amazon S3                 4.69%                                        (default X25519MLKEM768 in TLS 1.3 )
+ Proxy / Load Balancer   ELB, Envoy, HAProxy                                1.59%                                Indirect (Hybrid PQC support depends on TLS libraries )
+ Hidden / Unknown        Masked or Not Identified                          35.56%                                Unknown (Insufficient visibility to assess PQC readiness)
+
+
+
+
+                                   TABLE X                                                  quantum digital signature algorithms were observed in X.509
+                   S ECTOR - WISE Q UANTUM R ISK H EATMAP                                   certificates across the dataset. This finding reflects the current
+            Sector                      PQC Adoption           Quantum Risk                 state of the public key infrastructure (PKI) ecosystem, where
+            BFSI                            Low                    High                     support for post-quantum certificate issuance, certificate trans-
+            Government                     None                    High                     parency logging, certificate authority workflows, and browser
+            Defence                        None                  Very High
+            IT/Tech                        Partial                Medium                    trust stores remains under active development.
+            Cloud/CDN                       High                   Low                         This creates a fundamental security gap. While hybrid
+            Social Media                    High                   Low
+                                                                                            key exchange mechanisms improve confidentiality against
+            E-commerce                    Medium                  Medium
+            Enterprise (Microsoft)         None                    High                     future quantum adversaries, authentication remains dependent
+            Security Vendors               None                    High                     on quantum-vulnerable signature schemes. Under a quantum
+            Media                           High                   Low
+            Search Engines                  High                   Low
+                                                                                            threat model, an adversary capable of breaking classical signa-
+            Telecom                        None                    High                     ture algorithms could forge certificates, impersonate legitimate
+            Energy                         None                    High                     servers, and conduct man-in-the-middle attacks. Consequently,
+            Legal/Advisory                 None                    High
+                                                                                            hybrid key exchange alone is insufficient to provide end-to-end
+                                                                                            quantum security.
+                                                                                               At the infrastructure level, a clear divide exists between
+deployment to progress at the pace of broader software ecosys-                              early adopters and traditional systems. This trend is currently
+tem updates.                                                                                concentrated among major cloud, CDN, and edge-service
+   Sector-wise observations reveal that adoption rates vary                                 providers, whereas conventional web infrastructures continue
+according to organizational requirements and infrastructure                                 to rely predominantly on classical TLS deployments. In most
+maturity. Highly regulated sectors, including banking, finan-                               cases, PQC support is not implemented directly at the appli-
+cial services, government, defence, and telecommunications,                                 cation layer but is inherited from underlying cryptographic
+generally exhibit slower migration due to strict compliance                                 libraries such as OpenSSL or BoringSSL, which significantly
+requirements, certification procedures, and long infrastructure                             influences the pace of adoption.
+life cycles. In contrast, cloud-native organizations and large                                 Another important observation is the dynamic nature of
+technology providers have adopted hybrid PQC mechanisms                                     TLS configuration negotiation. Cryptographic parameters are
+more rapidly through upgrades within cloud and CDN infras-                                  selected during the handshake based on both client-side and
+tructures.                                                                                  server-side capabilities. As a result, even when servers support
+   The continued prevalence of TLS 1.2 further highlights                                   hybrid PQC, clients without such support may fall back to
+the challenges associated with cryptographic modernization.                                 classical cryptographic algorithms.
+Although TLS 1.3 provides a more suitable framework for                                        This fallback behavior is further validated through device-
+integrating hybrid post-quantum key exchange mechanisms,                                    level observations and sector-wise analysis. For example,
+many organizations continue to support TLS 1.2 to maintain                                  one device successfully established a QUIC connection using
+compatibility with legacy systems, embedded devices, older                                  TLS 1.3 with modern cryptographic primitives, while another
+operating systems, and long-lived enterprise applications. Con-                             device connected to the same server using TLS 1.2 with
+sequently, a substantial portion of Internet communications                                 classical cipher suites. Sector-wise data further shows that
+remains dependent on classical cryptographic mechanisms and                                 critical domains such as Government, Defence, and Telecom
+cannot fully benefit from current hybrid PQC deployments.                                   exhibit higher reliance on TLS 1.2 compared to cloud-centric
+Collectively, these findings suggest that the primary barriers                              sectors.
+to PQC adoption are no longer the absence of standardized                                      From a quantum security perspective, this fallback has
+algorithms but rather the operational, economic, and compat-                                significant implications. TLS 1.2 configurations predominantly
+ibility challenges associated with large-scale migration.                                   rely on classical key exchange mechanisms such as ECDHE-
+   However, a critical limitation identified in this study is that                          RSA, which are vulnerable to Shor’s algorithm, whereas
+certificate-based authentication remains entirely classical. TLS                            TLS 1.3 enables hybrid PQC integration. Consequently, fall-
+certificates continue to rely on RSA (56.9%) and ECDSA                                      back scenarios can negate quantum-resistant benefits and lead
+(43.1%) signature schemes, and no instances of hybrid or post-                              to inconsistent security guarantees across connections.
+    If these implications are not addressed, the Internet’s                        [4] National Institute of Standards and Technology (NIST),
+trust model faces substantial systemic risk under a quantum                            “What is post-quantum cryptography?” https://www.nist.gov/
+                                                                                       cybersecurity-and-privacy/what-post-quantum-cryptography,          2026,
+threat. First, the continued use of RSA and ECDSA in cer-                              accessed: Apr. 8, 2026.
+tificates, combined with the absence of PQC-based certifi-                         [5] R. Holz, L. Braun, N. Kammenhuber, and G. Carle, “The ssl landscape:
+cate deployment, may enable certificate forgery once large-                            a thorough analysis of the x. 509 pki using active and passive mea-
+                                                                                       surements,” in Proceedings of the 2011 ACM SIGCOMM conference on
+scale quantum computing becomes practical. Such capabilities                           Internet measurement conference, 2011, pp. 427–444.
+would allow adversaries to impersonate legitimate services                         [6] Z. Durumeric, Z. Ma, D. Springall, R. Barnes, N. Sullivan, E. Bursztein,
+and perform undetectable man-in-the-middle attacks. Second,                            M. D. Bailey, J. A. Halderman, and V. Paxson, “The security impact of
+                                                                                       https interception.” in NDSS, 2017.
+the prevalence of classical key exchange mechanisms and                            [7] C. Benitez, “Mapping quantum threats: An engineering inventory
+TLS 1.2 fallback paths facilitates retrospective decryption                            of cryptographic dependencies,” 2026. [Online]. Available: https:
+under the Harvest-Now-Decrypt-Later (HNDL) threat model,                               //arxiv.org/abs/2509.24623
+                                                                                   [8] M. Raavi, Q. Khan, S. Wuthier, P. Chandramouli, Y. Balytskyi, and S.-
+exposing previously captured sensitive data, including finan-                          Y. Chang, “Security and performance analyses of post-quantum digital
+cial transactions, authentication credentials, and government                          signature algorithms and their tls and pki integrations,” Cryptography,
+records. Third, inconsistent client–server negotiation leads to                        vol. 9, no. 2, p. 38, 2025.
+                                                                                   [9] R. Holz, J. Amann, A. Razaghpanah, and N. Vallina-Rodriguez, “The
+downgrade-driven security fragmentation, where even PQC-                               era of tls 1.3: Measuring deployment and use with active and passive
+capable servers fall back to classical sessions for legacy clients,                    methods,” 2019. [Online]. Available: https://arxiv.org/abs/1907.12762
+nullifying quantum-resistant benefits in practice. Finally, criti-                [10] J. Chung and N. Vlajic, “Survey of remote tls vulnerability scanning
+                                                                                       tools and snapshot of tls use in banking sector,” in 2022 IEEE Confer-
+cal sectors such as BFSI, government, and defence accumulate                           ence on Communications and Network Security (CNS). IEEE, 2022,
+concentrated risk due to slower upgrade cycles, increasing the                         pp. 1–2.
+likelihood of large-scale data breaches, identity fraud, and loss                 [11] J. Sowa, B. Hoang, A. Yeluru, S. Qie, A. Nikolich, R. Iyer, and P. Cao,
+                                                                                       “Post-quantum cryptography (pqc) network instrument: Measuring pqc
+of service integrity. Without coordinated migration of both key                        adoption rates and identifying migration pathways,” in 2024 IEEE Inter-
+exchange mechanisms and certificate-based authentication to                            national Conference on Quantum Computing and Engineering (QCE),
+post-quantum primitives, these risks will persist even as partial                      vol. 1. IEEE, 2024, pp. 1835–1846.
+                                                                                  [12] Durr-E-Shahwar, M. Imran, A. B. Altamimi, W. Khan, S. Hussain, and
+PQC adoption continues to grow.                                                        M. Alsaffar, “Quantum cryptography for future networks security: A
+    Overall, the coexistence of classical and hybrid crypto-                           systematic review,” IEEE Access, vol. 12, pp. 180 048–180 078, 2024.
+graphic mechanisms reflects a gradual migration rather than                       [13] G. Chhetri, S. Somvanshi, P. Hebli, S. Brotee, and S. Das, “Post-
+                                                                                       Quantum Cryptography and Quantum-Safe Security: A Comprehensive
+a complete transition. Although the foundation for PQC                                 Survey,” arXiv e-prints, p. arXiv:2510.10436, Oct. 2025.
+adoption has been established through hybrid key exchange                         [14] N. Tarek and B. A. Hafid, “The quantum computer and the security
+deployment, large-scale implementation remains incomplete,                             of information systems,” in 2021 International Conference on Recent
+                                                                                       Advances in Mathematics and Informatics (ICRAMI), 2021, pp. 1–9.
+and systems continue to face long-term risks associated with                      [15] Google and Cloudflare, “Experimenting with post-quantum cryptog-
+Harvest-Now-Decrypt-Later (HNDL) attacks.                                              raphy in tls,” https://blog.cloudflare.com/post-quantum-for-all/, 2019,
+    In conclusion, hybrid key exchange mechanisms represent                            accessed: 2026-04-11.
+                                                                                  [16] E. Rescorla, “The Transport Layer Security (TLS) Protocol Version
+a significant step toward partial quantum resilience but do                            1.3,” RFC 8446, Aug. 2018. [Online]. Available: https://www.rfc-editor.
+not provide complete security due to the continued reliance                            org/info/rfc8446
+on classical certificate-based authentication. Achieving full                     [17] E. Rescorla and T. Dierks, “The Transport Layer Security (TLS)
+                                                                                       Protocol Version 1.2,” RFC 5246, Aug. 2008. [Online]. Available:
+end-to-end quantum security requires the migration of both                             https://www.rfc-editor.org/info/rfc5246
+key exchange mechanisms and certificate infrastructures to                        [18] J. Iyengar and M. Thomson, “QUIC: A UDP-Based Multiplexed
+standardized post-quantum cryptographic algorithms.                                    and Secure Transport,” RFC 9000, May 2021. [Online]. Available:
+                                                                                       https://www.rfc-editor.org/info/rfc9000
+    Future work should focus on the integration of PQC-based                      [19] M. Thomson and S. Turner, “Rfc 9001: Using tls to secure quic,” 2021.
+certificates, evaluation of fully post-quantum TLS handshakes,                    [20] M. Bishop, “HTTP/3,” RFC 9114, Jun. 2022. [Online]. Available:
+performance and interoperability assessment of post-quantum                            https://www.rfc-editor.org/info/rfc9114
+                                                                                  [21] M. C. andBrian LaMacchia and D. Ott, “Post quantum
+authentication mechanisms, and large-scale deployment strate-                          cryptography: Readiness challenges and the approaching storm,”
+gies. Without such coordinated efforts, critical Internet in-                          Computing Community Consortium, Washington, D.C., Tech. Rep.
+frastructure will remain vulnerable to quantum-enabled adver-                          White Paper 14, 10 2020. [Online]. Available: https://cra.org/
+                                                                                       ccc/wp-content/uploads/sites/2/2020/10/Post-Quantum-Cryptography
+saries.                                                                                -Readiness-Challenges-and-the-Approaching-Storm-1.pdf
+                                                                                  [22] D. Stebila, S. Fluhrer, and S. Gueron, “Hybrid key exchange in
+                                                                                       TLS 1.3,” Internet Engineering Task Force, Internet-Draft draft-ietf-
+                              R EFERENCES                                              tls-hybrid-design-16, Sep. 2025, work in Progress. [Online]. Available:
+                                                                                       https://datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design/16/
+ [1] N. Alnahawi, J. Müller, J. Oupický, and A. Wiesmaier, “SoK:                [23] Cloudflare, “Post-quantum cryptography (pqc),” 2026, accessed: Apr.
+     Post-quantum TLS handshake,” Cryptology ePrint Archive, Paper                     10, 2026. [Online]. Available: https://developers.cloudflare.com/ssl/
+     2023/1873, 2023. [Online]. Available: https://eprint.iacr.org/2023/1873           post-quantum-cryptography/
+ [2] P. W. Shor, “Algorithms for quantum computation: discrete logarithms         [24] ——, “Post-quantum cryptography at cloudflare,” https://blog.cloudflare.
+     and factoring,” in Proceedings 35th annual symposium on foundations               com/, n.d., accessed: 2026-04-11.
+     of computer science. Ieee, 1994, pp. 124–134.                                [25] ——, “Post-quantum cryptography support,” 2026, accessed: Apr.
+ [3] R. Vadisetty and A. Polamarasetti, “Quantum computing for crypto-                 10, 2026. [Online]. Available: https://developers.cloudflare.com/ssl/
+     graphic security with artificial intelligence,” in 2024 12th International        post-quantum-cryptography/pqc-support/
+     Conference on Control, Mechatronics and Automation (ICCMA), 2024,            [26] Cloudflare Research, “Post-quantum key agreement test,” 2026,
+     pp. 252–260.                                                                      accessed: 2026. [Online]. Available: https://pq.cloudflareresearch.com/
+[27] National Institute of Standards and Technology (NIST), “Addressing           [46] Google, “Experimenting with post-quantum cryptography,” n.d.,
+     visibility challenges with tls 1.3 within the enterprise,” NIST, Tech. Rep.       accessed: 2026-04-11. [Online]. Available: https://security.googleblog.
+     SP 1800-37, 2025.                                                                 com/
+[28] ——, “Addressing visibility challenges with tls 1.3 within the                [47] J. Schaumann, “Akamai enables post-quantum cryptography on
+     enterprise,” NIST, Tech. Rep. SP 1800-37, 2020, accessed:                         the edge,” Akamai Blog, Sep. 2025, accessed: Apr. 10,
+     Apr. 10, 2026. [Online]. Available: https://nvlpubs.nist.gov/nistpubs/            2026. [Online]. Available: https://www.akamai.com/blog/security/
+     SpecialPublications/NIST.SP.1800-37.pdf                                           akamai-enables-post-quantum-cryptography-edge/
+[29] National Cybersecurity Center of Excellence (NCCoE), “Addressing             [48] Fastly, “Post-quantum cryptography roadmap,” n.d., accessed: 2026-04-
+     visibility challenges with tls 1.3 within enterprise faqs,” 2026,                 11. [Online]. Available: https://www.fastly.com/
+     accessed: Apr. 10, 2026. [Online]. Available: https://www.nccoe.nist.        [49] Imperva (Thales), “Post-quantum cryptography (pqc) support,”
+     gov/addressing-visibility-challenges-tls-13-within-enterprise-faqs                n.d.,     accessed:    2026-04-11.       [Online].    Available:    https:
+[30] National Vulnerability Database (NVD), “Cve-2015-4000: Logjam                     //docs-cybersec.thalesgroup.com/bundle/cloud-application-security/
+     attack,” 2015, accessed: Apr. 10, 2026. [Online]. Available: https:               page/pqc-support.htm
+     //nvd.nist.gov/vuln/detail/CVE-2015-4000                                     [50] Sucuri, “Website security platform,” n.d., accessed: 2026-04-11.
+[31] Cybersecurity and Infrastructure Security Agency (CISA), “Siemens                 [Online]. Available: https://sucuri.net/website-security-platform/
+     scalance x-200rna switch devices,” 2022, accessed: Apr. 10, 2026.            [51] C. van de Sande, “Post-quantum cryptography (pqc) support in nginx,”
+     [Online]. Available: https://www.cisa.gov/news-events/ics-advisories/             NGINX Blog, Dec. 2025, accessed: 2026-04-11. [Online]. Available:
+     icsa-22-349-21                                                                    https://blog.nginx.org/blog/pqc-nginx
+[32] Y. Sheffer, R. Holz, and P. Saint-Andre, “Summarizing Known Attacks          [52] A. Thipsay, “Post-quantum cryptography apis now generally
+     on Transport Layer Security (TLS) and Datagram TLS (DTLS),” RFC                   available on microsoft platforms,” Microsoft Security Blog,
+     7457, Feb. 2015. [Online]. Available: https://www.rfc-editor.org/info/            Nov.      2025,     accessed:    2026-04-11.       [Online].    Available:
+     rfc7457                                                                           https://techcommunity.microsoft.com/blog/microsoft-security-blog/
+[33] B. Moeller and A. Langley, “TLS Fallback Signaling Cipher                         post-quantum-cryptography-apis-now-generally-available-on-microsoft-platforms/
+     Suite Value (SCSV) for Preventing Protocol Downgrade Attacks,”                    4469093
+     Internet Engineering Task Force, Internet-Draft draft-ietf-tls-downgrade-    [53] Google Security Blog, “Post-quantum cryptography: Standards and
+     scsv-00, Jul. 2014, work in Progress. [Online]. Available: https:                 progress,” Aug. 2024, published: Aug. 13, 2024; Accessed: Apr.
+     //datatracker.ietf.org/doc/draft-ietf-tls-downgrade-scsv/00/                      11, 2026. [Online]. Available: https://security.googleblog.com/2024/08/
+[34] N. J. Al Fardan and K. G. Paterson, “Lucky thirteen: Breaking the tls             post-quantum-cryptography-standards.html
+     and dtls record protocols,” in 2013 IEEE symposium on security and
+     privacy. IEEE, 2013, pp. 526–540.
+[35] National       Cybersecurity     Center      of    Excellence      (NCCoE),
+     “Nist final sp 1800-37: Addressing visibility challenges
+     with      tls     1.3,”     2026,      accessed:      Apr.     10,     2026.
+     [Online].       Available:       https://www.nccoe.nist.gov/news-insights/
+     now-available-nist-final-sp-1800-37-addressing-visibility-challenges-tls-13
+[36] Marnix Dekker, Jurgita Skritaite, Eleni Philippou, Rossen Naydenov,
+     ENISA , “Nis360 2024,” ENISA, Tech. Rep., 2025, accessed: Apr.
+     10, 2026. [Online]. Available: https://www.enisa.europa.eu/sites/default/
+     files/2025-03/ENISA%20-%20NIS360%20-%202024 0.pdf
+[37] European Union Agency for Cybersecurity (ENISA), “2024 report on
+     the state of cybersecurity in the union panel – expert perspectives,”
+     ENISA, Tech. Rep., 2025, accessed: Apr. 10, 2026. [Online].
+     Available:         https://www.enisa.europa.eu/sites/default/files/2025-10/
+     NIS2%20Critical%20Sector%20Resilience%20Panel%20-%20Expert%
+     20Perspectives 0.pdf
+[38] Marianthi Theocharidou, Ifigeneia Lella, Rossen Naydenov, Apostolos
+     Malatras, European Union Agency for Cybersecurity (ENISA), “Enisa
+     threat landscape: Finance sector,” ENISA, Tech. Rep., Feb. 2025,
+     accessed: Apr. 10, 2026. [Online]. Available: https://www.enisa.europa.
+     eu/sites/default/files/2025-02/Finance%20TL%202024 Final.pdf
+[39] European        Union      Agency        for     Cybersecurity      (ENISA),
+     “Enisa sectorial threat landscape – public administration,”
+     ENISA,        Tech.     Rep.,   Nov.       2025,    accessed:    Apr.    10,
+     2026. [Online]. Available: https://www.enisa.europa.eu/publications/
+     enisa-sectorial-threat-landscape-public-administration
+[40] B. Dowling, M. Fischlin, F. Günther, and D. Stebila, “A cryptographic
+     analysis of the tls 1.3 handshake protocol,” Journal of Cryptology,
+     vol. 34, no. 4, p. 37, 2021.
+[41] National        Institute     of       Standards       and      Technology
+     (NIST),         “Post-quantum          cryptography        standardization,”
+     https://csrc.nist.gov/projects/post-quantum-cryptography/
+     post-quantum-cryptography-standardization, 2016, accessed: 2026-
+     04-11.
+[42] S. Boeyen, S. Santesson, T. Polk, R. Housley, S. Farrell, and D. Cooper,
+     “Internet X.509 Public Key Infrastructure Certificate and Certificate
+     Revocation List (CRL) Profile,” RFC 5280, May 2008. [Online].
+     Available: https://www.rfc-editor.org/info/rfc5280
+[43] Cloudflare, “What is a cdn (content delivery network)?” https://www.
+     cloudflare.com/learning/cdn/what-is-a-cdn/, n.d., accessed: 2026-04-11.
+[44] Akamai Technologies, “Content delivery network (cdn) overview,” https:
+     //www.akamai.com/, n.d., accessed: 2026-04-11.
+[45] Amazon Web Services, “Post-quantum cryptography in aws,” n.d.,
+     accessed: 2026-04-11. [Online]. Available: https://aws.amazon.com/
+     security/post-quantum-cryptography/
+

@@ -1,0 +1,205 @@
+% =====================================================================
+%  Chapter 39
+% =====================================================================
+\chapter{Conclusion: From Hashes to Proofs}
+\label{ch:conclusion}
+
+This book began with a wish: that a signed software artefact, a signed
+model, a transaction origin and a piece of encrypted data could be made to
+travel together, so that a verifier holding all four could know that they
+were meant for one another and that none of them had been substituted on
+the way. The wish was sound. The implementation of the wish was not, and
+the reason it was not is the subject of the first part of this book. What
+follows is the argument in its final form: what the scheme was, what was
+wrong with it, what the correction changed, and what a corrected scheme can
+and cannot claim.
+
+\section{The wish}
+\label{sec:wish}
+
+The four components are unlike one another. The software artefact is a
+program that will run. The model is a set of weights that will produce
+answers. The origin is an identity that says who is asking. The payload
+is data that must not be readable by anyone else. What they have in common
+is not their content but their role: each of them is a thing that the
+others can be checked against, and each of them is a thing an attacker
+would like to replace.
+
+Binding them means making the relationship checkable. If the four travel
+together, then a verifier can establish that the software it holds is the
+software the manifest names, that the model it holds is the model the
+manifest names, that the origin in the manifest is the origin it expected,
+and that the ciphertext is the ciphertext the manifest describes. Any one
+of those four failures should be fatal, and none of them should be
+detectable only by inspecting the ciphertext's ciphertext.
+
+The intuition that a digest can do this work is the intuition the scheme
+was built on, and it is right in a way that is easy to state: a digest
+commits. Whoever knows the digest of a byte string is committed to that
+byte string, because finding a second byte string with the same digest is
+a collision, and a collision is what a hash function is designed to make
+hard.
+
+\section{Where the implementation put the digests}
+\label{sec:wrong}
+
+The first implementation derived the encryption key from a salted
+combination of the four component digests, and used that key to encrypt the
+payload. The mechanism did what it was supposed to do: change any one of
+the four digests and the key changes and the ciphertext no longer decrypts.
+What was wrong was the premise underneath it, and the premise was that a
+key derivation can be fed public values.
+
+The software digest and the model digest are computable by anyone who can
+download the artefacts, which is what makes them verifiable in the first
+place. The origin travels in the message. A salt that is published leaves
+the key a deterministic function of published values; a salt that is
+secret converts the scheme into a pre-shared-key scheme wearing a
+post-quantum costume. And the ciphertext digest cannot be repaired by
+including it, because the ciphertext is produced under the key and the key
+is derived from the digest: the two depend on each other, and there is no
+order in which to compute them.
+
+So the four digests were placed in the one place in the scheme where only
+secret values can go, and the effect was that the confidentiality of the
+payload rested on an adversary's inability to compute a hash of bytes
+that are published. That is not a weakness that a better constant or a
+longer key would fix. It is the difference between a key and a piece of
+paper with the same number written on it.
+
+\section{The correction}
+\label{sec:correction}
+
+The correction was a relocation, not a redesign. The four digests moved
+out of the key schedule and into the AEAD's associated data, and the
+encryption key was left with nothing to derive from but the ML-KEM shared
+secret, the context nonce and a fixed label.
+
+The associated data is the correct home for them because it is the field
+that is authenticated but not encrypted. That is precisely the semantic
+the four components require: they must be tied to the ciphertext, they must
+not be secret, and they must not be readable from the ciphertext. The AEAD
+tag provides the tie; the key schedule provides the secrecy; and after the
+relocation each of them provides only what it is able to provide.
+
+One subtlety belongs here rather than in a footnote, because it is the
+place where a careless execution of the correction would reintroduce the
+original fault. The ciphertext digest cannot be moved into the associated
+data, for the same circularity that defeated it in the key schedule: the
+associated data is fixed before the ciphertext is produced. The correction
+therefore splits the manifest in two. The ciphertext digest is added to
+the manifest after the encryption and is covered by the signature; the
+associated data is the canonical bytes of the rest of the manifest. The
+binding of the payload to the other three components is then supplied by
+the AEAD, and the binding of the ciphertext digest to the same four
+components is supplied by the signature. Two primitives, two jobs, one
+manifest.
+
+\section{What the corrected protocol establishes}
+\label{sec:establishes}
+
+Stated as a list, and limited to what the construction actually supports:
+
+\begin{itemize}
+\item The four component digests are bound to the ciphertext. A ciphertext
+cannot be opened under a manifest that names different artefacts, and the
+substitution is detected at the tag.
+\item The manifest is authentic. The ML-DSA-65 signature covers the
+canonical bytes of the manifest, so the origin, the nonce, the expiry and
+the subject map cannot be altered without detection.
+\item The ciphertext is confidential under a post-quantum key establishment.
+The key is derived only from the ML-KEM shared secret, so its secrecy
+rests on the KEM and on nothing else.
+\item The whole unit is replay-detectable when the ledger is enabled. The
+context nonce is recorded only after every other check has passed, so a
+replayed bundle is refused and a corrupted bundle cannot consume a
+legitimate transaction's nonce.
+\end{itemize}
+
+\section{What it does not establish}
+\label{sec:not-establishes}
+
+The list above is short, and the exclusions are as important as the
+inclusions.
+
+The protocol does not establish revocation. There is no mechanism by which
+a signer that has been compromised is removed from a verifier's trust
+anchor; the anchor is a file, and a file does not expire.
+
+The protocol does not establish transparency. There is no log, no gossip
+and no append-only record, so a verifier cannot discover that a second
+attester with the same identity has issued a different bundle for the same
+nonce, and the ledger records only what the verifier has already seen.
+
+The protocol does not establish per-component accountability. It establishes
+that the four components belong together, which is a statement about a
+bundle. It does not establish which of them came from which party, and
+where two parties can both produce a valid bundle over the same four
+components, the protocol does not say which of them is at fault.
+
+And it establishes nothing whatever about the quality of the artefacts it
+binds. A signature proves that some bytes were signed. It does not prove
+that those bytes are a good model, a safe program, or a legitimate
+transaction. The separation between "these bytes were signed" and "these
+bytes are the ones installed here" is closed only by comparing the signed
+digests against the bytes the verifier holds, which is why the
+implementation offers that comparison as a first-class operation rather
+than as an afterthought.
+
+\section{From digests to proofs}
+\label{sec:digest-to-proof}
+
+The scheme as it was corrected does not use a digest where a proof is
+needed. It uses a digest for what a digest is good at, which is committing
+to bytes, and a signature for what a signature is good at, which is
+establishing who stands behind them.
+
+The difference between the two is not the strength of the hash. SHA-384 is
+not a weaker primitive than ML-DSA-65 in the sense that matters here, and
+replacing one with a longer digest would change nothing. The difference is
+who can produce it.
+
+A digest of a byte string can be produced by anyone who holds the byte
+string. It says that some party knows those bytes; it says nothing about
+which party. A signature over those bytes can be produced by one party and
+checked by everyone, and it says which party, because only that party
+holds the key. The first is a commitment without an author. The second is
+a proof with one.
+
+That is the whole argument of this book, and it is the reason the failure
+it describes was fatal rather than merely unfortunate. The original scheme
+asked a digest to do a signature's job: to make a substitution detectable
+by a party who was not the author of the substituted bytes. It could not,
+and no amount of hashing, salting or key stretching would have made it
+able to. The corrected scheme asks each primitive for the property it
+actually has, and what it obtains is a unit that a verifier who was not
+the author of any of its parts can still check.
+
+\begin{commonmyths}
+\item \textbf{A digest over the artefacts is enough to bind them.} A digest
+can only be produced by someone who already holds the artefacts, so it
+cannot distinguish one holder from another.
+\item \textbf{The four digests must be in the key schedule to be
+protected.} Protection of a public value is a function of the tag, not of
+the key; and the key is the one thing that must not be derived from
+public values.
+\item \textbf{A verified bundle says the software is safe.} It says the
+software is the software the manifest named, which is a different and much
+smaller claim.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item The wish --- four things that travel together --- was sound; the
+first implementation was not, because it put public values in the one
+place where only secret values can go.
+\item The correction is a relocation, not a redesign: four digests moved
+from the key schedule to the AEAD's associated data.
+\item What the protocol establishes is binding, authenticity, confidentiality
+under a post-quantum key establishment, and replay detection when the
+ledger is enabled.
+\item What it does not establish is revocation, transparency, per-component
+accountability, or anything about the quality of the artefacts.
+\item The difference between a digest and a proof is not the strength of
+the hash. It is whether anyone other than the author of the bytes can
+produce it.
+\end{keytakeaways}

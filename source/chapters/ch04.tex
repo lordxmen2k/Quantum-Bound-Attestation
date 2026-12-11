@@ -1,0 +1,193 @@
+% =====================================================================
+%  Chapter 4
+% =====================================================================
+\chapter{What a Hash Proves and What a Signature Proves}
+\label{ch:hash-vs-signature}
+
+Almost every confusion in this area starts with a phrase like \emph{hash
+verified}, \emph{hash-chained}, or \emph{triple hashed}, and every such phrase
+compresses two different claims into one word. This chapter separates them, and
+the separation is the reason the protocol in Part~IV has the shape it does.
+
+\section{A hash commits to a string}
+\label{sec:hash-commits}
+
+Let $H : \{0,1\}^{*} \to \{0,1\}^{n}$ be a hash function. Three properties
+distinguish a good one, and it is worth being exact about each.
+
+\emph{Preimage resistance}: given $y \in \{0,1\}^{n}$, it is computationally
+infeasible to find any $x$ with $H(x) = y$. This is the property an attacker
+needs in order to forge a signature over a document whose digest it cannot
+compute.
+
+\emph{Second-preimage resistance}: given $x$, it is computationally infeasible
+to find $x' \neq x$ with $H(x') = H(x)$. This is the property that makes a
+digest a commitment: once the digest of a file is published, the file cannot be
+swapped for a different file.
+
+\emph{Collision resistance}: it is computationally infeasible to find any
+$x \neq x'$ with $H(x) = H(x')$. This is the stronger property, and it is what
+lets a digest stand in for a file in a signature scheme, because an adversary
+who can produce two colliding files can take a signature over one and present
+the other.
+
+The relationships are worth stating. Preimage resistance implies second-preimage
+resistance. Second-preimage resistance and collision resistance are not known to
+be equivalent: collision resistance implies second-preimage resistance, but the
+converse is not known, and the standard techniques that give collision
+resistance are considerably stronger than those that give second-preimage
+resistance.
+
+What a hash gives, then, is a \emph{commitment}: a value that identifies one
+specific string among all strings, and that anybody can check by computing the
+hash. It is not a secret, because computing it requires no key. It is not an
+authenticity claim, because no key is involved in producing it.
+
+\section{Hashing the hash does not make it stronger}
+\label{sec:triple-hash}
+
+The proposal this book assesses was a \emph{triple hash}: the four digests
+were to be combined and then hashed again, more than once, before entering the
+key schedule. The intuition behind this is that a second layer of hashing
+cannot be undone, so an adversary who substitutes one of the four digests
+cannot produce the same combined value.
+
+The intuition is half right and the conclusion does not follow. Hashing again
+\emph{does} prevent an adversary from taking a recorded combined value and
+editing it. What it does not do is create any property that was not already
+there. Composing a hash with itself is composing a function with itself, and
+the composition is a function with exactly the same properties: if $H$ is
+collision-resistant, so is $H \circ H$, and the composition is no more and no
+less collision-resistant than its parts. It is not more binding, because
+binding was never what was missing.
+
+There is a sharper way to see this, in the language the next chapter develops.
+For any deterministic function $g$, the entropy of $g(X)$ is at most the
+entropy of $X$:
+$$H(g(X)) \leq H(X).$$
+The inequality is tight whenever $g$ is injective, and the reason is structural:
+the output of $g$ is determined by its input, so $g(X)$ carries no information
+that $X$ did not already carry. Applying it twice, three times, or a thousand
+times does not change the bound. A triple hash of a public value is a public
+value. It is a different public value, which can be useful for separating
+domains, but it is not a secret one.
+
+\section{What a salt does, and what it does not do}
+\label{sec:salt}
+
+A salt is a value added to a hash input to make the result depend on more than
+the message. The word comes from password hashing, where it is an essential
+defence against precomputation: two users who choose the same password get
+different stored values, and an attacker who has precomputed a table of
+password digests must pay for each user's salt separately.
+
+What a salt does: it separates domains. The same value hashed under two
+different salts yields two unrelated outputs. This is what stops a digest
+computed for one purpose from being usable in another.
+
+What a salt does \emph{not} do: it creates entropy. A salt adds no secrecy to a
+value that had none. If the salted value is public --- and the four digests are
+public --- then the salted value is public, and any secret salt that was used
+to make it less predictable has simply become the secret.
+
+The length-extension weakness of the Merkle-Damgard construction is the reason
+this is not a footnote. In a construction of the form $H(k \| m)$, where the
+digest of a message under a secret key is published, an adversary who knows
+$H(k \| m)$ and the length of $k$ can compute $H(k \| m \| \mathrm{pad} \|
+m')$ for a message $m'$ of their choosing, without knowing $k$. The digest
+lengths and the padding rules are public. The remedy is not a salt; it is a
+construction that does not put the secret in the position where the adversary
+can extend it, which is what HMAC does in Chapter~\ref{ch:hmac} and what the
+AEAD in Chapter~\ref{ch:aead} does.
+
+\section{What a signature proves}
+\label{sec:signature-proves}
+
+A signature scheme consists of a key generation algorithm, a signing algorithm
+and a verification algorithm. Writing $\sign$ for the signing algorithm with
+the private key and $\vfy$ for verification with the public key, the property
+that matters is \emph{existential unforgeability under chosen-message attack}:
+after an adversary has obtained signatures on messages of its own choosing, it
+cannot produce a valid signature on a message it did not submit.
+
+The distinction from a hash is exactly one of \emph{who can compute it}. A
+hash is computable by anybody, from the input alone. A signature is computable
+only by the holder of the private key. That is why a hash is a commitment and a
+signature is an authentication, and why the two cannot be substituted for one
+another in either direction.
+
+\begin{table}[H]
+\centering
+\caption{What each primitive commits to, and who can produce it.}
+\label{tab:hash-vs-sig}
+\begin{tabularx}{\textwidth}{@{}P{1.35in} P{1.25in} P{2.55in}@{}}
+\toprule
+ & Who can compute it & What it establishes \\
+\midrule
+Hash $H(x)$ & anybody & A commitment to $x$; that $x$ is the preimage \\
+MAC & holder of the shared key & That a party holding the key produced the
+message \\
+Signature & holder of the private key & That the key holder produced the
+message; transferable verification \\
+AEAD tag & holder of the key & That the ciphertext was sealed by a key holder
+over the associated data \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The last row of Table~\ref{tab:hash-vs-sig} is the one this book needs. An AEAD
+tag over a ciphertext and its associated data establishes a relation between two
+objects: \emph{this ciphertext goes with this context}. It does not establish
+who produced the ciphertext, which is why the manifest is signed as well. But
+the relation it establishes is precisely the four-way binding of
+Chapter~\ref{ch:four-things}.
+
+\section{Why the conjunction needs a signature, and the digests need a tag}
+\label{sec:conjunction}
+
+Putting the two properties together gives the shape of the whole protocol.
+
+The \emph{conjunction} of the four digests must be \emph{authentic}: someone
+must vouch for the fact that these four go together. Only a signature can do
+that, because only a signature distinguishes the party that produced the
+statement from a party who merely computed a digest of it. So the manifest ---
+the structure holding the four digests --- is signed.
+
+The \emph{ciphertext} must be \emph{bound} to that conjunction: it must not be
+possible to present the same ciphertext with a different set of four digests.
+That is what an AEAD's associated data does, and what a hash of the ciphertext
+alone would not do, because a hash of the ciphertext says nothing about which
+manifest the ciphertext was sealed under.
+
+So the digests appear twice, in two different roles, doing two different jobs:
+inside the signed manifest, where the signature makes them authentic, and
+inside the AEAD's associated data, where the tag makes them bound to the
+ciphertext. The key derives from neither. That is the whole design, and
+Chapter~\ref{ch:entropy-failure} is about why the third thing is a rule and not
+an accident.
+
+\begin{commonmyths}
+\item \textbf{Triple hashing makes a value tamper-evident.} It makes the value
+a different value. Tamper-evidence comes from the hash being collision
+resistant and from the hash being \emph{checked}; the number of layers is
+irrelevant.
+\item \textbf{A salted hash is secret.} A salt is a domain separator. If the
+input is public, the salted output is public. If the salt is secret, the salt
+is the secret, and you now have a pre-shared key.
+\item \textbf{Hash-verified means verified.} It means a digest was computed.
+Whether the digest was checked against something trusted is a separate question,
+and the answer is where most of the security is.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item A hash commits to a string and is computable by anybody. A signature
+authenticates a statement and is computable by one party. They are not
+interchangeable.
+\item Composing a hash with itself does not strengthen it. The composition is a
+function, and a function cannot increase the information its input carries.
+\item A salt separates domains. It does not create entropy, and it does not
+make a public value secret.
+\item The four digests are needed twice, in two roles: inside the signed
+manifest, where the signature makes them authentic, and inside the associated
+data, where the tag binds them to the ciphertext.
+\end{keytakeaways}

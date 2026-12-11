@@ -1,0 +1,279 @@
+% =====================================================================
+%  Chapter 31
+% =====================================================================
+\chapter{Exporting to in-toto Statement v1}
+\label{ch:intoto}
+
+Interoperability is not a courtesy. A bundle that only this book's own verifier
+can read solves the cryptographic problem and creates an operational one: the
+consumer has to be written, the format has to be maintained, and every consumer
+that is not written is a consumer that cannot check anything. The in-toto
+attestation framework exists to make that unnecessary. It is a way of saying
+three things in one signed object: that a particular subject exists, that a
+particular function was run over it, and what that function asserts about the
+result.
+
+\section{What the framework is for}
+\label{sec:intoto-purpose}
+
+The framework separates the three parts of that claim, and the separation is the
+point. A \emph{subject} is a thing, named by a digest. A \emph{function} is a
+step performed on the subject; in the general case the function is described
+separately, so that a consumer can be written against a description of a
+function rather than against a bespoke attestation format. A \emph{predicate}
+is what the function asserts. A consumer that trusts one function needs to
+understand one predicate type, and can then accept any subject that function
+produced.
+
+This is the framework's original use. in-toto began as a supply-chain
+framework whose unit of exchange was the link: a record of a piece of
+software, the materials it was made from, and the products it became. That
+document now lives in the repository \code{in-toto/specification}, whose tags
+are v1.0 and v0.9 and whose last commit is dated 24 July 2026. The repository
+\code{in-toto/in-toto-spec} does not exist and returns HTTP 404; a reader who
+goes looking for the specification at that address will conclude, wrongly, that
+the project has no published specification at all.
+
+The attestation framework is a separate and newer layer. Its current release
+is \code{in-toto/attestation} v1.2.0, published on 18 March 2026, and the
+specification inside that release carries the version string \code{Version:
+v1.2}. The release tag and the specification version therefore differ, and a
+consumer that pins a version has to know which of the two it is pinning. The
+v1.2.0 release defines four layers: an Envelope, a Statement, a Predicate and
+a Bundle. This chapter is about the Statement, which is the object that carries
+the claims.
+
+\section{The schema of a Statement v1}
+\label{sec:intoto-statement}
+
+The schema is short, and the specification states it exactly:
+
+\begin{codeblock}
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "<NAME>",
+      "digest": {"<ALGORITHM>": "<HEX_VALUE>"}
+    },
+    ...
+  ],
+  "predicateType": "<URI>",
+  "predicate": { ... }
+}
+\end{codeblock}
+
+The \code{\_type} field is required and is always the same string for this
+version of the specification. The \code{subject} field is required and is an
+array of resource descriptors, each of which must carry a digest; the
+specification is unambiguous that each element \emph{must} have a digest set,
+and that subjects are matched purely by digest regardless of content type. The
+\code{predicateType} field is required and is a URI that identifies the type
+of the predicate. The \code{predicate} field is optional: an unset predicate
+is treated the same as a set-but-empty one, and it may be omitted when the
+predicate type alone fully describes the claim.
+
+\begin{table}[H]
+\centering
+\caption{The four fields of a Statement v1.}
+\label{tab:intoto-fields}
+\begin{tabularx}{\textwidth}{@{}P{0.9in} P{0.7in} P{2.55in}@{}}
+\toprule
+Field & Type & Requirement \\
+\midrule
+\code{\_type} & string & Required. The schema identifier: always \code{https://in-toto.io/Statement/v1} for this version of the specification. \\
+\code{subject} & array & Required. The set of artefacts the attestation applies to. Each element must carry a digest. \\
+\code{predicateType} & string & Required. A URI that identifies the type of the predicate. \\
+\code{predicate} & object & Optional. The claim itself. Unset is treated the same as set-but-empty. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two parsing rules apply to every consumer, and they are the rules that make
+the format forward-compatible. Unrecognised fields must be ignored, so a
+Statement that carries a field from a later predicate version is still
+readable. And the specification states a monotonic principle: ignoring an
+attestation, or a field within an attestation, will never turn a DENY decision
+into an ALLOW. A consumer that meets a field it does not understand must
+therefore treat it as absent, never as permissive. The second rule is the one
+implementations get wrong, and it is the rule that decides what happens when a
+predicate type grows a field.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_intoto_anatomy.pdf}
+\caption{The parts of an in-toto Statement v1, with the four protocol digests
+mapped onto its subjects and its predicate.}
+\label{fig:intoto-anatomy}
+\end{figure}
+
+\section{Mapping the four digests onto subjects}
+\label{sec:intoto-mapping}
+
+The protocol binds four things. Three of them are artefacts and are named by
+digests: the software digest $S$, the model digest $M$, and the digest $D$ of
+the ciphertext that carries the payload. The fourth, the origin $O$, is not an
+artefact at all. It is a claim about a runtime context --- a tenant, a host, a
+session --- and it has no digest because there is no file to digest.
+
+The mapping follows from that distinction. The software digest, the model
+digest and the payload digest become three entries of the \code{subject}
+array, each with a name and a digest map. The origin has no place in that
+array, because an entry of the subject array is by definition a resource
+descriptor, and a resource descriptor is something that can be fetched or
+compared. The origin goes into the predicate, where a claim belongs.
+
+The payload subject deserves a sentence of its own, because the easy mistake is
+to name it after the plaintext. The digest $D$ is computed over the
+ciphertext, not over the plaintext. A subject named for the plaintext would
+assert that the protocol proved something it does not prove: the protocol never
+sees the plaintext at the point where $D$ is computed, and a consumer that
+matched a plaintext digest against the subject would be matching against a
+value it cannot obtain. The subject names the encrypted artefact, and the
+plaintext is recovered by opening it.
+
+The mapping is a projection, not a copy, and the difference matters in both
+directions. A Statement may carry more subjects than the protocol binds: the
+dependencies of the software build, the base image, the training corpus behind
+the model, the source archive. Extra subjects are inert to a consumer that does
+not recognise them, because subjects are matched by digest, so a well-behaved
+consumer ignores what it has no policy for. But the export must not carry
+fewer subjects than the protocol binds. A Statement that names only the
+encrypted payload, because the software and model digests were dropped, is not a
+weaker version of the right statement; it is a different and false statement,
+and a consumer that reads it learns nothing about whether the software and the
+model were bound together at all. Under-reporting the binding is the error to
+avoid, and it is the error that the exporter in the reference implementation is
+written to refuse.
+
+The projection is also lossy in a way that no amount of care removes. The
+Statement asserts that a set of subjects exists and that a predicate holds
+about them. It does not assert that the four digests were the associated data
+of an authenticated encryption scheme whose key came from ML-KEM; that fact
+lives in the manifest, and the manifest is referenced from the predicate
+rather than inlined into the Statement. A generic in-toto consumer verifies
+the signature over the Statement and learns what the statement says. It does
+not open the payload, and it therefore does not learn that the payload was
+sealed under those four digests. The binding proof stays where the protocol
+put it.
+
+\section{The predicate}
+\label{sec:intoto-predicate}
+
+This book uses the predicate type \code{https://qbap.dev/attestation/v1}. It is
+the protocol's own type, not a type borrowed from another framework, and it is
+the identifier a consumer switches on to decide whether it understands the
+claim. The predicate carries the fields that a subject array cannot:
+
+\begin{codeblock}
+"predicate": {
+  "origin":           "https://tenant.example/region-a",
+  "nonce":            "<base64, 32 bytes>",
+  "issued_at":        "2026-12-11T03:14:22Z",
+  "expires_at":       "2026-12-11T04:14:22Z",
+  "algs":             { "hash": "SHA-384", "sig": "ML-DSA-65",
+                         "kem": "ML-KEM-768", "aead": "AES-256-GCM" },
+  "signer_id":        "<identifier resolved through the trust anchor>",
+  "kem_ciphertext":   "<base64>",
+  "aead_nonce":       "<base64, 12 bytes>",
+  "manifest_signature": "<base64>"
+}
+\end{codeblock}
+
+The origin is the runtime claim. The nonce and the two timestamps are the
+freshness material: a Statement format has no slot for them, and a consumer
+that does not check them will accept a bundle that was sealed last year. The
+algorithm declaration travels with the statement so that a consumer knows how
+to interpret the bytes it has been given. The signer identifier is a pointer
+into the verifier's trust anchor. The two payload parameters and the manifest
+signature are what allow the consumer to reach the protocol's own verification:
+the manifest signature is checked against the manifest, and the KEM ciphertext
+and the AEAD nonce are what the ciphertext is opened with.
+
+The envelope that carries the Statement declares a payload type of
+\code{application/vnd.in-toto+json}, which is the generic form the in-toto
+envelope specification permits, and the convention for the storage media type
+of this predicate gives \code{application/vnd.in-toto.qbap+dsse}. Neither is a
+registered media type; both are conventions that a deployment should fix and
+publish, because a consumer that has to guess how to interpret the payload
+will guess.
+
+\section{Two properties the export must have}
+\label{sec:intoto-properties}
+
+The first property is third-party verifiability. A party that holds the
+exporting key's public key and nothing else --- no access to the exporter, no
+access to the transport, no AEAD key, no bundle --- must be able to check the
+export. That requires a signature computed over the pre-authentication
+encoding of the payload type and the canonical payload, which is the subject of
+Chapter~\ref{ch:dsse}. An export whose signature list is empty authenticates
+nothing at all: every field in it is chosen by whoever assembled it, and a
+consumer that accepts such an export attests to that party's subjects and that
+party's origin. The empty signature list is not a harmless default; it is the
+difference between an attestation and a document.
+
+The second property is that the export must not claim more than the protocol
+established. Three clauses, and each of them has been violated in practice by
+an implementation that did not think about it. The export must not assert a
+subject the protocol did not bind. It must not omit a subject the protocol did
+bind, because a missing subject is indistinguishable from an unbound one to a
+consumer that reads only the statement. And it must not assert a predicate
+field that the manifest does not carry, which in practice means the export is
+computed from the verified manifest rather than from the bundle as it arrived.
+
+The operational consequence is a rule about the order of operations: the
+exporter verifies the bundle before it exports it. An exporter that signs a
+bundle it has not verified is an attestation-signing oracle. An adversary
+hands it a bundle with a substituted origin, a substituted expiry and
+substituted subject digests, and receives a signature over the substitution,
+and the resulting envelope is indistinguishable from an honest one to any
+consumer that checks only the envelope's signature. The check is cheap, it is
+already written, and skipping it converts a verifier into a signing service
+for whoever asks.
+
+\section{What a consumer does with the export}
+\label{sec:intoto-consumer}
+
+The path for a consumer is short. It reconstructs the pre-authentication
+encoding and checks the signature against a key it resolves through its own
+trust anchor. It parses the Statement and checks that the predicate type is one
+it enforces. It matches the subjects by digest against the bytes it holds.
+It checks the expiry against a trusted clock and the nonce against a replay
+set. And then it verifies the manifest signature and opens the payload, which
+is the step in which the four-way binding is actually enforced: the AEAD
+accepts the ciphertext only if the associated data, and therefore the manifest,
+is the one the sealer used.
+
+The first five of those steps are what the in-toto ecosystem provides. The
+last is what the protocol provides, and it is the reason the export is worth
+producing.
+
+\begin{commonmyths}
+\item \textbf{in-toto is the supply-chain link-metadata framework and has no
+attestation layer.} The link framework and the attestation framework are
+different documents in different repositories. The link document is
+\code{in-toto/specification}; the attestation specification is the
+\code{in-toto/attestation} release v1.2.0 of 18 March 2026.
+\item \textbf{A Statement can carry the protocol's four components as four
+subjects.} The origin is a claim about a runtime context and has no digest, so
+it has no subject. Three subjects, and the origin in the predicate.
+\item \textbf{An unsigned Statement is still a useful record.} It is a useful
+record and no evidence at all. A consumer that accepts one attests to
+attacker-chosen fields.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item A Statement v1 has three required fields --- \code{\_type},
+\code{subject} and \code{predicateType} --- and one optional field,
+\code{predicate}. The type URI is \code{https://in-toto.io/Statement/v1}.
+\item The software digest, the model digest and the ciphertext digest become
+three subjects; the origin becomes a predicate field, because it is a claim
+and not an artefact.
+\item The export is a projection. It may carry more subjects than the protocol
+binds, and it must carry every subject the protocol binds. It does not carry
+the AEAD binding, which stays in the manifest.
+\item The export must be verifiable by a third party who holds only the
+exporting public key, and it must not claim more than the protocol
+established. Both requirements are met by verifying the bundle before
+exporting it and signing the pre-authentication encoding.
+\end{keytakeaways}

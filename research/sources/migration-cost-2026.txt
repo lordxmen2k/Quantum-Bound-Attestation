@@ -1,0 +1,729 @@
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                                                 Cybersecurity
+https://doi.org/10.1186/s42400-026-00579-2
+
+
+
+
+ RESEARCH                                                                                                                                                  Open Access
+
+Post‑quantum readiness and cryptographic
+transition planning for enterprise cloud
+Ankit Gupta1* and Shilpi Mittal2
+
+
+
+  Abstract
+  Cryptographically relevant quantum computers (CRQCs) would break widely deployed public-key cryptography (RSA/
+  ECC) via Shor’s algorithm, enabling retroactive decryption of captured ciphertext (“harvest now, decrypt later”). This
+  paper presents an enterprise-cloud transition framework that couples (i) standards-based algorithm selection using
+  NIST’s post-quantum standards (FIPS 203–205), (ii) a cloud threat model that distinguishes retroactive confidentiality
+  loss from forward integrity/authentication risks, and (iii) a quantitative timing-risk model grounded in Mosca’s inequal-
+  ity. Using a public expert-elicitation distribution for Q-day timing and a reproducible Monte Carlo estimator, we com-
+  pare migration strategies and key planning parameters (migration start year, migration duration, and confidentiality
+  lifetime). We also contrast this probabilistic view with common deterministic single-date Q-day planning, highlight-
+  ing how tail uncertainty can materially change exposure estimates and recommended start years. For a representa-
+  tive enterprise case ( X =10 years, Y=6 years), delaying the migration start from 2026 to 2030 increases the expected
+  exposed fraction of the confidentiality window from 0.37 to 0.54 under a midline timeline. We also provide cloud-
+  specific implementation guidance (crypto inventory, hybrid TLS/QUIC and service-mesh deployments, PKI readiness,
+  and governance), and summarize performance and interoperability drivers arising from larger post-quantum key
+  material.
+  Keywords Post-quantum cryptography, Quantum computing threats, Cryptographic transition, Enterprise cloud
+  security, NIST PQC standards, Quantum readiness, Cloud migration planning, Mosca’s inequality
+
+
+Introduction                                                                               polynomial time (Shor 1997). Engineering-oriented
+Public-key cryptography is foundational to modern                                          resource estimates clarify why the threat is taken seri-
+enterprise-cloud security, underpinning TLS/QUIC ter-                                      ously; for example, fault-tolerant resource estimates for
+mination at internet edges, VPNs, service-to-service                                       factoring RSA-2048 under plausible assumptions remain
+mTLS, certificate-based identity, and software supply-                                     large but finite (Gidney and Ekerå 2021). Once CRQCs
+chain signing. Classical public-key systems such as RSA                                    exist, security margins collapse rapidly for RSA/ECC.
+and elliptic-curve cryptography (ECC) rely on prob-                                          The risk is amplified in cloud settings: multi-tenant
+lems believed intractable for classical computers, but                                     platforms concentrate sensitive data, high-volume
+they are vulnerable to Shor’s quantum algorithm, which                                     encrypted sessions, long-lived encrypted archives, and
+solves integer factorization and discrete logarithms in                                    shared trust infrastructure (PKI, KMS/HSM). Even
+                                                                                           before CRQCs exist, adversaries can record ciphertext
+                                                                                           today and decrypt it later; therefore, data with long
+*Correspondence:                                                                           confidentiality lifetimes is already at risk unless pro-
+Ankit Gupta                                                                                tected with quantum-resistant mechanisms (Moody
+ankitgupta_ag@outlook.com
+1                                                                                          et al. 2024). Meanwhile, standards and deployments are
+  Independent Researcher, Dallas, USA
+2
+  Department of Information Science, University of North Texas, Denton,                    advancing: NIST has standardized initial post-quan-
+USA                                                                                        tum algorithms for key establishment and signatures
+
+
+                                         © The Author(s) 2026. Open Access This article is licensed under a Creative Commons Attribution 4.0 International License, which
+                                         permits use, sharing, adaptation, distribution and reproduction in any medium or format, as long as you give appropriate credit to the
+                                         original author(s) and the source, provide a link to the Creative Commons licence, and indicate if changes were made. The images or
+                                         other third party material in this article are included in the article’s Creative Commons licence, unless indicated otherwise in a credit line
+                                         to the material. If material is not included in the article’s Creative Commons licence and your intended use is not permitted by statutory
+                                         regulation or exceeds the permitted use, you will need to obtain permission directly from the copyright holder. To view a copy of this
+                                         licence, visit http://​creat​iveco​mmons.​org/​licen​ses/​by/4.​0/.
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                  Page 2 of 13
+
+
+
+
+(FIPS 203–205) (National Institute of Standards and           Related work and comparative positioning
+Technology 2024a, b, c), and guidance emphasizes that         Post-quantum readiness has been addressed across
+migration is a multi-year program requiring inventory,        (i) standards and government guidance, (ii) protocol
+staged rollout, and eventual deprecation of quantum-          engineering and deployment evidence, and (iii) perfor-
+vulnerable algorithms (Moody et al. 2024).                    mance studies and crypto-agility practices. We synthe-
+   Objective and problem statement. The goal of this          size these themes and identify the gap addressed by this
+work is to provide an enterprise-cloud post-quantum           paper: quantitative exposure-risk planning for enter-
+transition framework that is (i) standards-aligned,           prise-cloud migration under explicit Q-day uncertainty.
+(ii) operationally actionable for cloud architectures,
+and (iii) quantitatively grounded in uncertainty about
+                                                              Standards and transition guidance
+CRQC timelines. The central planning problem is
+                                                              NIST standardized initial PQC algorithms for key estab-
+migration under uncertainty: organizations must
+                                                              lishment and signatures: ML-KEM (FIPS 203), ML-DSA
+decide when to start, what to migrate first, and how to
+                                                              (FIPS 204), and SLH-DSA (FIPS 205) (National Institute
+manage performance and interoperability while main-
+                                                              of Standards and Technology 2024a, b, c). NIST IR 8547
+taining availability and compliance.
+                                                              emphasizes inventory, staged migration, prioritized
+   Novel contributions. This paper makes four
+                                                              risk management, and eventual deprecation of vulner-
+contributions:
+                                                              able algorithms (Moody et al. 2024). National-security
+                                                              guidance (e.g., NSA CNSA 2.0) similarly stresses early
+  1. A cloud-specific threat model that separates retroac-
+                                                              planning, testing, procurement alignment, and crypto-
+     tive confidentiality loss (harvest-now-decrypt-later)
+                                                              graphic agility (National Security Agency 2024).
+     from forward integrity/authentication risks and maps
+     these to concrete cloud controls (TLS/QUIC, ser-
+     vice-mesh mTLS, KMS/HSM envelope encryption,             Protocol engineering and real‑world deployment evidence
+     PKI, and signing pipelines).                             Early deployments frequently use hybrid key estab-
+  2. A standards-based transition blueprint grounded in       lishment (classical + PQC), where the session key is
+     NIST PQC standards (FIPS 203–205) and transition         derived from multiple components so that security
+     guidance (NIST IR 8547), including algorithm selec-      holds if at least one remains secure (Barnes et al. 2022).
+     tion, hybrid deployment patterns, PKI readiness, and     Operational reports and measurements of hybrid post-
+     governance artifacts.                                    quantum TLS deployment illustrate feasibility and
+  3. A quantitative exposure-risk model derived from          constraints (client support, certificate-chain behavior,
+     Mosca’s timing inequality and implemented via a          middleboxes), motivating staged rollout and telemetry-
+     simple Monte Carlo procedure parameterized by a          driven compatibility management in enterprise envi-
+     public, expert-elicitation distribution for Q-day tim-   ronments (Research 2022).
+     ing.
+  4. Comparative scenario and sensitivity results that        Performance and crypto‑agility
+     translate the model into prescriptive guidance (e.g.,    PQC schemes often increase key and signature sizes,
+     latest-start years under timeline scenarios; impact      affecting bandwidth, CPU utilization, and tail latency
+     of shortening migration duration via crypto-agility;     at scale. Open-source integration projects (e.g., Open
+     benefit of prioritized migration for long-lived data     Quantum Safe) lower experimentation barriers (Open
+     flows).                                                  Quantum Safe Project 2025). In parallel, crypto-agility
+                                                              is emphasized as an operational capability: the ability to
+Paper organization. Section 2 surveys related work            rotate algorithms rapidly and safely in response to new
+and positions our contribution. Sections 3–5 summa-           standards and cryptanalysis (ETSI Quantum-Safe Cryp-
+rize the quantum threat, PQC standards, and security          tography Working Group 2020; Moody et al. 2024).
+model. Section 6 provides an enterprise-cloud tran-
+sition blueprint with concrete examples. Section 7
+defines the risk model, measurements, and simulation.         Comparative positioning
+Section 8 presents comparative and sensitivity analyses.      This paper complements prior work by adding a light-
+Section 9 discusses deployment implications, cost–risk        weight, reproducible planning layer: we combine (a)
+tradeoffs, and limitations, and Sect. 10 concludes with       a cloud-specific mapping from risk drivers to migra-
+actionable recommendations.                                   tion levers and (b) a quantitative exposure model tied
+                                                              to public Q-day uncertainty, producing scenario/
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                         Page 3 of 13
+
+
+
+
+sensitivity results and prescriptive latest-start guidance        crosses the threshold required for Shor-style attacks,
+rather than only descriptive timelines.                           security collapses.
+   Protocol integration and Internet-scale trials.                  Grover’s algorithm provides a quadratic speedup for
+Beyond standards selection, recent work has focused on            brute-force search (Grover 1996). Conservative symmet-
+integrating PQC into Internet protocols and quantify-             ric upgrades (e.g., AES-256 and SHA-384/512) restore
+ing operational overheads. Hybrid key exchange design             security margins under quantum search speedups and
+choices for TLS 1.3 are captured in an IETF Internet-             are often recommended in parallel with public-key
+Draft (Stebila et al. 2025). Large-scale experimentation          migration (Moody et al. 2024).
+and subsequent production deployments have been
+reported in the Cloudflare/Google CECPQ series and                NIST PQC standards and ecosystem status
+follow-on rollouts of hybrid key agreement in TLS 1.3,            NIST has standardized initial PQC algorithms for key
+including deployments at the edge and on connections              establishment and signatures (FIPS 203–205) (National
+to origins (Kwiatkowski and Valenta 2019, 2023). Empiri-          Institute of Standards and Technology 2024a, b, c).
+cal evaluations of PQ authentication and hybrid KEX in            NIST IR 8547 provides transition guidance and empha-
+TLS 1.3/SSH under realistic network conditions high-              sizes that migration is a multi-year engineering program
+light that the primary cost driver is often handshake and         involving software, protocols, hardware security modules
+certificate size rather than pure cryptographic computa-          (HSMs), and long-lived endpoints (Moody et al. 2024).
+tion (Sikeridis et al. 2020b, a; Kampanakis et al. 2022).
+Very recent work compares the performance of PQ prim-             PQC families and rationale for technique selection
+itives in QUIC versus TLS and provides an open-source             PQC candidates span multiple hardness assumptions:
+evaluation framework and dataset (Montenegro et al.               lattice-based (ML-KEM/ML-DSA), hash-based (SLH-
+Feb. 2026).                                                       DSA), code-based, multivariate, and others. This paper
+   Migration playbooks and organizational readi-                  prioritizes NIST-standardized algorithms because they
+ness. Complementary guidance has been published as                provide (i) a validation path, (ii) broad ecosystem sup-
+migration playbooks and handbooks (e.g., staged inven-            port, and (iii) guidance alignment for regulated environ-
+tory–plan–execute approaches and governance models)               ments (Moody et al. 2024). Nevertheless, crypto-agility
+by ETSI and national agencies (Etsi 2020; Attema et al.           and, where practical, algorithmic diversity remain pru-
+2023; Csa and Singapore 2025). Our contribution dif-              dent in case of future cryptanalytic breakthroughs.
+fers by coupling these operational steps to a quantitative
+exposure-risk estimator, enabling start-year sensitivity          Parameter sizes and protocol overhead drivers
+analysis and prescriptive decision thresholds grounded in         Table 1 summarizes representative sizes at roughly 128-
+P(f > 0) and E[f ].                                               bit security. Larger keys and signatures inflate hand-
+                                                                  shakes and certificate chains, affecting bandwidth, CPU,
+Background: quantum threats and post‑quantum                      caching behavior, and fragmentation sensitivity. Figure 1
+cryptography                                                      schematically illustrates the dominant overhead drivers
+Quantum computing versus classical cryptography                   for post-quantum versus classical key exchange.
+Shor’s algorithm breaks RSA and ECC by enabling poly-
+nomial-time factoring and discrete logarithms on a suf-           Threat model for enterprise cloud in the quantum
+ficiently capable fault-tolerant quantum computer (Shor           era
+1997). The key planning implication is that RSA/ECC               We consider an enterprise cloud environment com-
+do not provide a graceful security margin against quan-           prising: (i) external-facing services protected by TLS/
+tum progress: once fault-tolerant quantum computation             QUIC (Rescorla 2018; Iyengar and Thomson 2021;
+
+
+
+Table 1 Example sizes of classical versus NIST-standardized post-quantum schemes (from FIPS 203–205)
+Algorithm (Approx. security)                                       Public key size                       Ciphertext / Signature
+
+RSA-2048 (classical ∼112-bit)                                      256 B                                 256 B (signature)
+ECDSA P-256 (classical ∼128-bit)                                   64 B                                  64 B (signature)
+ML-KEM-768 (FIPS 203; post-quantum)                                1184 B                                1088 B (ciphertext)
+ML-DSA-44 (FIPS 204; post-quantum)                                 1312 B                                2420 B (signature)
+SLH-DSA-SHA2-128 s (FIPS 205; post-quantum)                        32 B                                  7856 B (signature)
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                                 Page 4 of 13
+
+
+
+
+                                                                              of TLS sessions, VPN tunnels, inter-service channels, and
+                                                                              encrypted archives if key establishment relies on RSA/
+                                                                              ECC. Cloud environments magnify this threat because
+                                                                              high-value datasets are often retained for years and
+                                                                              because centralized endpoints terminate large volumes of
+                                                                              encrypted sessions.
+
+
+                                                                              Active compromise after Q‑day
+                                                                              After Q-day, quantum-capable adversaries can under-
+ Fig. 1 Schematic relative overhead of a post-quantum key exchange            mine authentication and integrity if classical signatures
+ versus a classical ECDH-style exchange in a handshake setting.
+ The figure is illustrative and highlights dominant overhead drivers
+                                                                              or key exchanges remain deployed. Examples include
+ (handshake bytes and CPU)                                                    forging certificates, forging code-signing signatures, or
+                                                                              impersonating workloads in a service mesh. A key nuance
+                                                                              is that confidentiality loss can be retroactive, whereas sig-
+Thomson and Turner 2021), (ii) internal east–west traffic                     nature forgery is primarily forward-looking.
+protected by service-mesh mTLS, (iii) cloud KMS/HSM-
+backed envelope encryption for data at rest, (iv) PKI and
+                                                                              Mosca’s inequality as timing‑risk heuristic
+certificate-based identity, and (v) software/firmware sign-
+                                                                              We use Mosca’s timing heuristic:
+ing pipelines. The adversary is assumed to have broad
+passive network visibility and the ability to compromise                           X + Y > Z,                                                         (1)
+systems to obtain encrypted datasets. Crucially, the
+adversary may obtain CRQC capability at an uncertain                          where X is the required confidentiality lifetime (years), Y
+future time (Q-day). Before Q-day, the adversary is lim-                      is migration duration once initiated (years), and Z is the
+ited to classical computation but can collect ciphertext                      time until CRQC capability (years) (Mosca 2015; Moody
+and exfiltrate encrypted datasets. After Q-day, any RSA/                      et al. 2024). If X + Y exceeds Z, then some information
+ECC-protected key establishment recorded in the past                          encrypted during the vulnerable window may be compro-
+becomes retrospectively vulnerable, and any continuing                        mised. Figure 2 illustrates the timing relationship among the
+use of classical signatures or key exchanges enables active                   confidentiality window X, migration duration Y, and Q-day.
+impersonation and forgery going forward.
+                                                                              Formal cryptographic model and security
+Cloud cryptographic surfaces and failure modes                                assumptions
+Table 2 maps common cloud components to crypto-                               We model adversaries as quantum probabilistic polyno-
+graphic mechanisms and primary quantum-era failure                            mial-time (QPT) algorithms and adopt standard security
+modes. This taxonomy supports inventory and prioriti-                         notions (IND-CPA/IND-CCA for encryption; EUF-CMA
+zation by linking abstract threat statements to concrete
+cloud artifacts.
+
+Passive capture (harvest now, decrypt later)
+An adversary can store encrypted traffic and/or stolen
+encrypted datasets today and decrypt them once CRQCs                           Fig. 2 Illustrative timing relationship between confidentiality
+exist. This retroactive threat applies to the confidentiality                  window X, migration duration Y, and Q-day (Mosca heuristic)
+
+
+
+Table 2 Enterprise-cloud cryptographic surfaces and primary quantum-era failure modes
+Cloud component              Typical cryptography                              Quantum-era risk
+
+Edge ingress / API gateway   TLS/QUIC key exchange + certificate signatures    Retroactive decryption of captured traffic; certificate forgery after Q-day
+Service mesh (east–west)     mTLS; workload identities                         Retroactive decryption of internal traffic; workload impersonation
+                                                                               after Q-day
+KMS / envelope encryption    Key wrapping; HSM-backed operations               Long-lived encrypted archives exposed if wrapping relies on RSA/ECC
+PKI / CA infrastructure      CA signatures; certificate issuance               CA compromise by signature forgery after Q-day; MITM at scale
+CI/CD signing                Artifact/update signatures                        Forgery of signatures after Q-day; compromise of long-lived trust
+                                                                               anchors
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                                Page 5 of 13
+
+
+
+
+for signatures) with quantum adversaries. In typical pro-                       client-compatibility planning (Cooper et al. 2008; Moody
+tocol deployments, adversaries interact through classical                       et al. 2024).
+interfaces (they observe protocol transcripts and produce
+classical outputs) while being allowed internal quantum                         Enterprise‑cloud transition blueprint
+computation.                                                                    This section translates the threat model and standards
+                                                                                landscape into an actionable blueprint for enterprise-
+                                                                                cloud migration. The intent is to bridge the gap between
+Assumptions for standardized PQC                                                standards documents and cloud engineering programs
+Post-quantum schemes are assumed secure against                                 that must manage interoperability, performance, and
+known quantum algorithms under their stated hardness                            compliance.
+assumptions. For ML-KEM and ML-DSA, this corre-
+sponds to module-lattice assumptions (National Institute                        Program phases, milestones, and deliverables
+of Standards and Technology 2024a, b). For SLH-DSA,                             Post-quantum migration is best treated as a structured
+security relies primarily on properties of the underlying                       program with explicit milestones, entry/exit criteria,
+hash functions and the resistance of the construction to                        and measurable deliverables. Table 3 provides a practical
+quantum search speedups (National Institute of Stand-                           phase model aligned with NIST guidance (Moody et al.
+ards and Technology 2024c; Grover 1996). Crypto agility                         2024).
+remains essential because future cryptanalytic advances
+could change the security landscape.                                            Cryptographic inventory methodology (cloud‑specific)
+                                                                                A high-quality inventory is the highest-leverage early
+                                                                                artifact because it reduces both execution risk (unknown
+Hybrid key establishment
+                                                                                dependencies) and schedule risk (under-estimated Y). In
+Hybrid mechanisms are a pragmatic transition strat-
+                                                                                cloud environments, inventory should cover:
+egy: session keys are derived from both classical and
+PQC components such that security holds if at least one
+remains unbroken. Hybrid designs are particularly rel-                           • Protocol layer TLS/QUIC profiles, VPN and service-
+evant for TLS/QUIC where compatibility requirements                                mesh mTLS profiles, SSH, database wire protocols.
+mandate gradual rollout and where defense-in-depth is                            • Application layer application-level encryption (field-
+valuable in the face of cryptanalytic surprises (Barnes                            level, envelope patterns), token formats, and client
+et al. 2022; Moody et al. 2024).                                                   SDK crypto usage.
+                                                                                 • Platform layer ingress controllers, API gateways,
+                                                                                   service-mesh sidecars, secrets managers, workload
+PKI, certificates, and long‑lived trust anchors                                    identity systems.
+PKI is central to cloud security. In a post-quantum set-                         • Key infrastructure internal/external CAs, HSM/KMS
+ting, certificate authorities must transition signature                            integrations, certificate rotation services, key life-
+algorithms to PQC to prevent Q-day certificate forgery.                            times.
+Because certificate ecosystems have long lifetimes and                           • Supply chain code signing, container signing, SBOM/
+complex dependencies, PKI migration requires: (i) CA                               attestation verification roots of trust.
+software/hardware support for PQC signatures, (ii)
+automated issuance/rotation pipelines, and (iii) careful
+
+
+Table 3 Suggested PQC transition phases for enterprise cloud
+Phase       Primary objectives                               Key deliverables                             Exit criteria (examples)
+
+Discovery   Identify crypto usage; classify data lifetimes   Crypto inventory; data classification map;   > 90% coverage of critical services
+            (X)                                              initial risk register
+Design      Select target algorithms; define hybrid          Reference architectures; policy baselines;   Target stack defined; pilot scope approved
+            strategy; PKI plan                               vendor gap analysis
+Pilot       Measure overhead; validate compatibility;        Benchmarks; canary plan; rollback plan;      Hybrid success criteria met; no critical
+            define SLO impact                                telemetry dashboards                         regressions
+Rollout     Scale deployment; prioritize high-X and trust Phased rollout plan; change controls; inci-     Coverage targets met; legacy disabled
+            anchors                                       dent runbooks                                   in migrated areas
+Deprecate   Retire vulnerable algorithms; enforce policy     Deprecation dates; enforcement controls;     RSA/ECC removed in-scope; exceptions
+                                                             compliance evidence                          tracked
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                      Page 6 of 13
+
+
+
+
+Minimum useful fields per entry: algorithm + param-              • Compute overhead if CPU cost per handshake
+eter set, protocol/version, location (edge/internal/               increases by C CPU-ms and the service terminates
+storage), confidentiality class X (e.g., 1/5/10/20 years),         H handshakes/s, incremental CPU is C · H CPU-
+business criticality/blast radius, and upgrade owner               ms/s (additional cores).
+(team/vendor).
+                                                               Mitigations include connection reuse, session resumption,
+Deployment patterns and concrete examples                      and careful MTU/fragmentation validation for QUIC.
+Pattern A: Edge TLS/QUIC termination Edge termina-
+tion is high-volume and constrained by arbitrary client        Crypto‑agility engineering patterns
+compatibility. A common approach is to deploy a hybrid         Reducing migration duration Y is a primary lever for
+KEM first (classical + ML-KEM) while keeping certifi-          risk reduction (Sect. 8). Common crypto-agility patterns
+cate signatures classical until PQC certificate ecosystems     include: central crypto providers, configuration-driven
+mature, then transition certificate algorithms later. Con-     negotiation policies, versioned feature flags for canary/
+crete example: run hybrid key establishment on a canary        rollback, automated compatibility test matrices, and
+set of ingress proxies, measure handshake success rate         telemetry-first rollout (instrument negotiation outcomes
+by client family (browser versions, mobile SDK versions,       and failures).
+embedded clients), and maintain a safe rollback that pre-
+serves availability while minimizing downgrade risk.
+  Pattern B: Service-mesh mTLS Because the enterprise          Governance, monitoring, and exception management
+controls both endpoints (sidecars), internal mTLS can          Exceptions should be managed as first-class artifacts: each
+often be upgraded earlier than the edge. Concrete exam-        exception includes (at minimum) the affected asset/end-
+ple: upgrade the mesh control plane and sidecars in a ded-     point, protocol surface (e.g., external TLS, internal mTLS),
+icated environment, enforce hybrid mTLS for high-value         current and target algorithms, a business rationale, an
+namespaces first (e.g., payment and identity services), and    owner, compensating controls (segmentation, layered
+use negotiation logs to detect unplanned downgrades.           encryption, shortened key lifetimes), and a hard sunset
+  Pattern C: Data-at-rest and backups For long-reten-          date with a migration ticket. Telemetry should be treated
+tion object storage and backups (high X), retroactive          as a first-class control: track negotiated KEX/signature
+decryption is the dominant risk. A pragmatic approach          distributions, fallback-to-classical rate, handshake failure/
+is to introduce PQC protection at the envelope layer           alert codes, p95/p99 handshake latency, handshake bytes
+(wrapping data encryption keys) even before full pro-          p95/p99, CPU-ms per handshake, and (for QUIC) MTU/
+tocol migration. Concrete example: re-wrap archive             fragmentation-related retries. Rollout gates (canary
+master keys (or backup key-encryption keys) with PQC-               →
+capable mechanisms, reducing exposure for large data
+volumes without rewriting every application protocol           regional
+immediately.                                                        →
+  Pattern D: PKI and signing PKI and signing systems are
+integrity-critical; after Q-day, classical signatures permit   global) should be tied to SLO guardrails and automatic
+large-scale forgery. Concrete example: stand up a parallel     rollback via feature flags. Governance metrics include:
+“PQC-capable” intermediate CA in staging, validate issu-       percentage of traffic using hybrid/PQC, number of
+ance and rotation load, then dual-publish certificates for     remaining RSA/ECC endpoints, certificate issuance
+controlled internal clients before broader enforcement of      throughput, and p99 handshake latency deltas.
+PQC or hybrid certificate profiles.
+                                                               Methods: data sources, measurements, and risk
+Capacity planning and performance mitigation                   simulation
+(cloud‑specific)                                               Public data sources
+PQC transition planning should be expressed in opera-          We use public sources for parameterization:
+tional capacity units. Two simple scaling calculations are
+typically sufficient for early budgeting:                        • Algorithm parameters (sizes and parameter sets)
+                                                                   NIST FIPS 203–205 (National Institute of Standards
+  • Network overhead if handshake size increases by B             and Technology 2024a, b, c).
+    bytes and the service terminates H handshakes/s at           • Transition guidance and timing framing NIST
+    peak, incremental egress is approximately B · H               IR 8547 and Mosca’s timing heuristic (Moody et al.
+    bytes/s.                                                       2024; Mosca 2015).
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                          Page 7 of 13
+
+
+
+
+  • Quantum-timeline uncertainty Global Risk Insti-                          • CPU time per handshake use in-process profiling or
+    tute (GRI) expert elicitation (reported as cumulative                      system telemetry to compute CPU-ms per completed
+    probabilities of CRQC within t years) (Global Risk                         handshake under representative concurrency.
+    Institute 2024).                                                         • Throughput/scalability        measure       completed
+  • Cloud protocol baselines TLS 1.3 and QUIC                                  handshakes/s as a function of concurrency and cer-
+    RFCs (Rescorla 2018; Iyengar and Thomson 2021;                             tificate-chain size; validate HSM/KMS throughput if
+    Thomson and Turner 2021).                                                  private-key operations are offloaded.
+  • Published protocol evaluations and deployments                           • Migration duration Y estimate from program plans
+    empirical TLS/QUIC hybrid/PQC evaluations and                              and comparable large-scale migrations (inventory,
+    Internet-scale experiments (Kwiatkowski and Valenta                        remediation, rollout, deprecation).
+    2019; Sikeridis et al. 2020a; Montenegro et al. Feb.                     • Confidentiality window X derive from data-classifica-
+    2026).                                                                     tion policies and legal/regulatory retention and confi-
+  • Migration playbooks staged inventory/plan/execute                          dentiality requirements (Fig. 3).
+    guidance and governance artifacts (Etsi 2020; Attema
+    et al. 2023; Csa and Singapore 2025).                                   This manuscript does not present new packet-capture
+                                                                          experiments; rather, it provides a planning model plus
+                                                                          explicit procedures enterprises can replicate during
+Measured parameters and how to obtain them in practice                    pilots.
+To improve reproducibility, we define each operational
+parameter and how an enterprise can measure it in a lab/
+pilot:                                                                    Published deployment measurements and validation
+                                                                          context
+  • Handshake bytes capture TLS/QUIC handshakes                           To address applicability beyond purely synthetic mod-
+    (e.g., at the proxy or via packet capture) and sum                    eling, we contextualize our performance and interoper-
+    handshake-message bytes.                                              ability discussion with published protocol evaluations
+  • Handshake latency measure wall-clock time from                        and deployments. These works do not replace organi-
+    ClientHello to Finished (or QUIC equiva-                              zation-specific pilots, but they demonstrate feasibility
+    lent), report percentiles (p50/p95/p99) to align with                 at scale and identify dominant overhead drivers (larger
+    SLOs.                                                                 handshake and certificate material, congestion-window
+                                                                          effects, and middlebox/client constraints). Table 4 sum-
+                                                                          marizes representative examples.
+
+
+
+
+ Fig. 3 Pilot measurement schematic for hybrid/PQC enablement at the cloud edge and within a service mesh. This figure operationalizes
+ how the parameters in Section 7 can be measured without requiring new results in this manuscript
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                            Page 8 of 13
+
+
+
+
+Table 4 Published protocol evaluations and deployments used as external validation context for the cloud performance discussion
+Source                                              Context                                    Reported observations (high level)
+
+Cloudflare & Google CECPQ series (Kwiatkowski       Hybrid key agreement in TLS 1.3           Internet-scale experimentation demonstrating
+and Valenta 2019)                                                                             deployability of hybrid key agreement and analysis
+                                                                                              of handshake-time distributions and failure modes
+Cisco preliminary results (Kampanakis 2020)         Hybrid KEX + PQ authentication in TLS/SSH Reported ∼1–2 ms additional handshake time
+                                                                                              for certain hybrid configurations and ∼13 KB of addi-
+                                                                                              tional handshake data, highlighting size-driven
+                                                                                              transport effects
+Performance studies (NDSS/CoNEXT) (Sikeridis        TLS 1.3 PQ authentication and hybrid KEX   Evaluated PQ signatures and hybrid handshakes
+et al. 2020b, a)                                                                               under realistic network conditions; identified
+                                                                                               certificate-chain size and TCP/QUIC dynamics as key
+                                                                                               drivers
+QUIC vs. TLS comparison (Montenegro et al. Feb.     PQC primitives in QUIC and TLS             Open-access evaluation framework and data show-
+2026)                                                                                          ing QUIC can reduce PQ handshake penalties relative
+                                                                                               to TLS, especially under lossy conditions
+
+
+
+Table 5 Cumulative probabilities that a CRQC exists within t               Exposure‑risk model
+years (from the GRI 2024 expert elicitation)                               We emphasize that the following model and associated
+Scenario                             F(5)     F(10) F(15) F(20) F(30)
+                                                                           Monte Carlo routine are a planning estimator for expo-
+                                                                           sure metrics, not a new cryptographic primitive or pro-
+Faster CRQC (optimistic for attacker) 0.143 0.344 0.622 0.818 0.920        tocol. We model a steady stream of sensitive data and
+Slower CRQC (pessimistic             0.052 0.186 0.387 0.604 0.773         compute the fraction of the last X years that was pro-
+for attacker)
+                                                                           tected by quantum-vulnerable public-key mechanisms
+Midline (pointwise average)          0.098 0.265 0.505 0.711 0.847
+                                                                           at encryption time. Let Tq be Q-day (calendar year), Ts
+                                                                           the migration start year, and Tc = Ts + Y the comple-
+Q‑day distribution from expert elicitation
+                                                                           tion year. In the baseline model, systems are quantum-
+The GRI 2024 report provides cumulative prob-                              vulnerable until Tc . The at-risk fraction at Q-day is the
+abilities that a CRQC exists within 5, 10, 15, 20, and 30                  overlap of the confidentiality window [Tq − X, Tq ] with
+years (Global Risk Institute 2024). Table 5 summarizes                     the vulnerable interval (−∞, Tc ]:
+the cumulative values used in our scenario analyses. To
+                                                                                                                                       
+                                                                                                                min(Tq , Tc ) − (Tq − X)
+                                                                            f (Tq ; Ts , X, Y ) = min 1, max 0,                             .
+sample a full distribution, we construct a piecewise-lin-                                                                   X
+ear CDF through these points and add a tail point at 40                                                                                           (2)
+years with cumulative probability 1 (i.e., we assume the                   We report two decision-support metrics:
+remaining mass occurs between 30 and 40 years). This
+tail assumption enables complete sampling and yields
+                                                                              • P(f > 0): probability that any portion of the last X
+conservative planning outputs.
+                                                                                years is exposed at Q-day.
+                                                                              • E[f ]: expected exposed fraction of the confidentiality
+                                                                                window.
+
+
+
+
+                                                                           Table 6 Comparative Monte Carlo results (midline distribution;
+                                                                           baseline model)
+                                                                           Strategy              Start year       X         Y       P(f > 0) / E[f ]
+
+                                                                           Early start           2026             10        6       0.59 / 0.37
+                                                                           Moderate start        2028             10        6       0.67 / 0.45
+                                                                           Delayed start         2030             10        6       0.73 / 0.54
+                                                                           Reactive start        2032             10        6       0.75 / 0.62
+ Fig. 4 Quantum decryption exposure risk versus migration start year
+ (midline Q-day distribution; X = 10, Y = 6)
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                   Page 9 of 13
+
+
+
+
+Algorithm 1 Monte Carlo exposure-risk estimator (planning procedure) under Q-day uncertainty
+
+
+
+
+  Monte Carlo uncertainty: with N = 200,000 sam-                        Results: comparative strategy evaluation
+ples, the worst-case standard error for metrics bounded                 and sensitivity
+in [0, 1] (including P(f > 0) and E[f ]) is at most                     Unless stated otherwise, results assume baseline year
+√
+  0.25/N ≈ 1.1 × 10−3. Accordingly, we omit error bars                  2025, use the midline Q-day distribution in Table 5 with a
+in figures for readability.                                             linear tail to 40 years, and report Monte Carlo estimates
+                                                                        with N = 200,000 samples.
+Deterministic comparator and “latest‑start” heuristics                     As a robustness check, moving the tail endpoint from
+For comparison with common deterministic planning,                      40 to 50 years leaves the baseline results unchanged
+we also compute f for a single assumed Q-day T̃q (e.g.,                 within Monte Carlo error because f (Tq ) = 0 once
+2035). Additionally, we derive two “latest-start” heuristics            Tq > Tc + X (Q-day far beyond completion plus the con-
+under an assumed Q-day:                                                 fidentiality window contributes no exposure).
+
+  • Forward-safety (no vulnerable crypto at Q-day)                       Decision‑support view: exposure risk versus migration
+    require Tc ≤ T̃q , so Ts ≤ T̃q − Y .                                 start year
+  • Confidentiality-safety      (no     retroactive expo-                Figure 4 shows P(f > 0) and E[f ] as a function of
+    sure within window X) require Tc ≤ T̃q − X , so                      migration start year Ts for a representative case ( X = 10
+    Ts ≤ T̃q − (X + Y ).                                                 years, Y = 6 years). The curve converts static “what-if ”
+                                                                         calculations into a dynamic planning tool: delaying the
+The second condition is stricter and often infeasible for                start year increases both the probability of any expo-
+long X; it motivates prioritized migration of high-X data                sure and the expected exposed fraction.
+flows and re-encryption of archives.
+                                                                         Table 8 Sensitivity to confidentiality window X (midline
+                                                                         distribution; baseline model; Y = 6)
+Table 7 Scenario analysis across Q-day timelines ( X =10, Y=6;
+                                                                         X (years)             Start year         P(f > 0)           E[f ]
+Monte Carlo with N=200,000)
+Timeline scenario        Start year 2026         Start year 2030         5                     2026               0.36               0.17
+                                                                         5                     2030               0.46               0.28
+                         P(f > 0)       E[f ]    P(f > 0)       E[f ]
+                                                                         10                    2026               0.59               0.37
+Faster CRQC              0.70           0.46     0.83           0.65     10                    2030               0.73               0.54
+Midline                  0.59           0.37     0.73           0.54     20                    2026               0.81               0.59
+Slower CRQC              0.47           0.27     0.62           0.43     20                    2030               0.88               0.73
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                          Page 10 of 13
+
+
+
+
+Table 9 Sensitivity to migration duration Y (midline distribution;             Table 9 varies migration duration Y at fixed X = 10.
+baseline model)                                                              Shortening Y reduces exposure for a fixed start year,
+Start year           X             Y            P(f > 0)             E[f ]   reinforcing the value of crypto-agility and program
+                                                                             acceleration.
+2026                 10            3            0.56                 0.26
+2026                 10            6            0.59                 0.37    Deterministic versus probabilistic planning
+2026                 10            9            0.62                 0.47    Table 10 compares deterministic single-date planning
+2030                 10            3            0.70                 0.43    (assume T̃q = 2035 or 2040) with the probabilistic expec-
+2030                 10            6            0.73                 0.54    tation (Monte Carlo). Deterministic approaches can over-
+2030                 10            9            0.74                 0.65    or under-estimate exposure depending on the assumed
+                                                                             Q-day, whereas probabilistic planning integrates uncer-
+                                                                             tainty explicitly.
+Table 10 Deterministic versus probabilistic planning
+                                                                             Prescriptive latest‑start guidance under timeline scenarios
+comparison ( X = 10, Y = 6)
+                                                                             Table 11 reports latest-start years under three illustra-
+Start year        Monte Carlo     f at T̃q = 2035          f at T̃q = 2040   tive Q-day scenarios (pessimistic: 2030; moderate: 2035;
+                  E[f ]
+                                                                             optimistic: 2040) for X = 10, Y = 6. We report both (i)
+2026              0.37            0.70                     0.20              forward-safety (complete by Q-day) and (ii) confidenti-
+2028              0.45            0.90                     0.40              ality-safety (complete X years before Q-day). The second
+2030              0.54            1.00                     0.60              criterion is often already infeasible for long-lived data,
+2032              0.62            1.00                     0.80              which motivates additional mitigations (prioritization
+                                                                             and re-encryption) rather than waiting.
+
+Comparative strategies (baseline model)
+                                                                             Operational workflow (flowchart)
+Table 6 compares four strategies for X = 10 and Y = 6                        Figure 5 summarizes a repeatable enterprise-cloud
+under the midline distribution. Strategies differ only by                    migration workflow.
+start year. Earlier starts reduce both risk metrics.
+
+                                                                             Discussion: cloud implications, cost–risk tradeoffs,
+Scenario analysis across Q‑day timelines                                     and limitations
+Table 7 shows how exposure metrics change under                              Interpreting the strategy and sensitivity results
+the faster-CRQC, midline, and slower-CRQC timeline                           Tables 6–9 and Figure 4 show that delayed starts increase
+scenarios (Table 5). For the same start year and migra-                      both exposure probability and expected exposure frac-
+tion duration, faster quantum progress increases both                        tion, while longer migration durations further increase
+the probability and the expected fraction of retroactive                     exposure. The implication is not merely “start earlier” but
+exposure, reinforcing the need for conservative plan-                        to pursue a combined program strategy:
+ning and early protection of high-X data flows.
+                                                                               1. Start discovery and inventory immediately to reduce
+Sensitivity to key planning hyperparameters X and Y                               Ts.
+Table 8 varies confidentiality window X at fixed Y = 6.                        2. Reduce Y through crypto-agility engineering, auto-
+Larger X increases exposure because more historical                               mation, and vendor alignment.
+ciphertext falls into the retroactive decryption window.                       3. Prioritize high-X data flows early (archives, backups,
+                                                                                  regulated records) using envelope-layer controls and
+                                                                                  re-encryption to reduce retroactive exposure.
+
+
+Table 11 Latest-start guidance for X = 10, Y = 6 under illustrative timeline scenarios
+Assumed Q-day T̃q                 Timeline label                             Latest start for forward-safety (T̃q − Y)   Latest start for
+                                                                                                                         confidentiality-safety
+                                                                                                                         (T̃q − X − Y)
+
+2030                              Pessimistic (early)                        2024                                        2014
+2035                              Moderate                                   2029                                        2019
+2040                              Optimistic (late)                          2034                                        2024
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                                Page 11 of 13
+
+
+
+
+ Fig. 5 Recommended post-quantum migration workflow for enterprise cloud
+
+
+
+Decision policy: mapping risk appetite to a latest‑start year                thresholds, the program must reduce Y (crypto-agility
+The estimator outputs P(f > 0) and E[f ] to support                          acceleration), reduce effective X via data minimization/
+governance decisions. A practical policy is to (i) select                    shorter retention, and/or apply compensating controls
+a risk tolerance (e.g., a maximum acceptable expected                        (prioritized re-encryption of high-X archives).
+exposure µ⋆ and/or a maximum probability of any expo-
+sure p⋆ ), and (ii) choose the latest start year Ts such that                Interoperability and deployment realism
+E[f ] ≤ µ⋆ and P(f > 0) ≤ p⋆ under the chosen Q-day                          Hybrid PQC in TLS/QUIC and certificate ecosystems
+distribution. For example, with X=10 and Y =6 under                          faces compatibility constraints (legacy clients, embed-
+the midline distribution, Ts =2029 yields E[f ] ≈ 0.50 and                   ded devices, bespoke agents, middleboxes). Enterprise
+P(f > 0) ≈ 0.71, whereas delaying to Ts =2030 increases                      environments therefore benefit from starting on internal
+E[f ] to ≈ 0.54 . If no feasible Ts satisfies the chosen                     channels (controlled endpoints) and expanding to public
+
+
+
+Table 12 Structured cost–risk framework for PQC migration planning
+Migration cost components (program spend)                                    Risk/loss categories from inaction (expected loss)
+
+Crypto inventory and dependency discovery (tooling, staff time)              Retroactive confidentiality breach of long-lived data (IP, PII, regulated
+                                                                             records)
+Software re-engineering for crypto-agility (APIs, config, feature flags)     Regulatory penalties and contractual liability (breach notification, audits)
+Protocol/library upgrades (TLS/QUIC stacks, service mesh)                    Integrity/authentication compromise after Q-day (MITM, workload
+                                                                             impersonation)
+PKI and trust infrastructure changes (CA upgrades, certificate automation)   PKI compromise and trust collapse (fraudulent certs; ecosystem-wide
+                                                                             MITM)
+HSM/KMS upgrades and capacity scaling (throughput, new algorithms)           Service disruption, incident response cost, and recovery time
+Testing, validation, and security assurance (perf tests, red teaming)        Reputational damage, customer churn, and long-term brand impact
+Training and change management (developer/admin enablement)                  Opportunity costs: delayed delivery and reduced competitiveness
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                        Page 12 of 13
+
+
+
+
+edges as client ecosystems mature. Telemetry-driven roll-      in Mosca’s inequality and public expert-elicitation Q-day
+out and safe rollback are prerequisites for availability.      uncertainty. Using NIST PQC standard parameters, we
+                                                               compared migration strategies and showed that earlier
+Performance and scalability implications                       starts and shorter migration durations reduce both the
+PQC overhead cascades through systems engineering:             probability of exposure and the expected exposed frac-
+bandwidth amplification (larger key material and sig-          tion within the rolling confidentiality window.
+natures), CPU and tail latency under connection churn,            As actionable guidance, enterprises should (i) initiate
+fragmentation sensitivity for UDP-based handshakes,            crypto inventory and hybrid pilot deployments imme-
+and potential HSM/KMS throughput bottlenecks. Pilot            diately, (ii) prioritize long-lived data flows and critical
+benchmarking and capacity planning should therefore be         trust anchors first (archives/backups and PKI/signing),
+early milestones (Table 3), not late-stage tasks.              (iii) invest in crypto-agility to shorten migration dura-
+                                                               tion Y and reduce schedule risk, and (iv) continuously
+Cost framework for planners (migration cost versus risk        re-estimate risk as quantum hardware and standards
+of inaction)                                                   evolve. Future work should add organization-specific
+Table 12 provides a structured view of major cost com-         benchmarking at scale (edge TLS/QUIC, service-mesh
+ponents of PQC migration versus common categories              overhead, and HSM/KMS throughput) and develop auto-
+of loss from inaction. This framing supports risk com-         mated cryptographic inventory and policy enforcement
+mittees and budget planning by connecting engineering          for heterogeneous cloud estates.
+workstreams to business exposure.
+  Worked use case (back-of-the-envelope) If enabling a
+                                                               Author Contribution
+hybrid KEX increases handshake size by B bytes and            Ankit Gupta conceptualized the study, developed the methodology, designed
+an edge terminates H handshakes/s, incremental egress          the risk model, performed the analysis, and led the manuscript writing. Shilpi
+is approximately B · H · 86,400 bytes/day. If CPU time        Mittal contributed to the research design, validation of the framework, litera-
+                                                               ture review, and critical revision of the manuscript. Both authors reviewed and
+increases by C ms per completed handshake, incre-             approved the final version of the manuscript.
+mental compute is C · H CPU-ms/s (≈ �C · H/1000
+additional CPU cores at 100% utilization). These quanti-       Funding
+                                                               Not applicable.
+ties can be monetized using internal chargeback or pro-
+vider rates, then compared against expected-loss bounds        Data Availability
+(probability of exposure multiplied by impact) to justify      All data used in this study are derived from publicly accessible standards, guid-
+                                                               ance, and publicly released reports (see References). The simulation model is
+program budget.                                                implementable from Procedure 1 and the parameter tables.
+
+
+Limitations and threats to validity                            Declaration
+The exposure model assumes a steady data stream;               Competing interests
+organization-specific burstiness may shift expected expo-      The authors declare that they have no competing interests.
+sure. Q-day distributions are uncertain and should be
+updated as new evidence emerges. This work does not            Received: 29 October 2025 Accepted: 16 March 2026
+model side-channel risks and software-supply-chain risks
+in PQC implementations; these should be addressed in
+parallel via standard secure engineering and validation
+practices. Finally, the deterministic “latest-start” heuris-   References
+tics (Table 11) are planning aids; organizations should        Attema T et al. (2023) The PQC migration handbook: guidelines for migrating
+                                                                     to post-quantum cryptography (Version 2), TNO/CWI/AIVD. Available
+combine them with probabilistic risk estimates and risk
+                                                                     at:https://​ir.​cwi.​nl/​pub/​32988/​PQC_​migra​tion_​handb​ook_​EN_2.​0.​pdf
+appetite.                                                      Barnes R et al. (2022) Hybrid public key encryption. IETF RFC 9180
+                                                               Cloudflare Research (2022) Post-quantum cryptography for all. Technical blog
+                                                                     / deployment report,
+Conclusion                                                     Cooper D, et al. (2008) Internet X.509 public key infrastructure certificate and
+This study presented a standards-based, cloud-oriented               certificate revocation list (CRL) profile. IETF RFC 5280,
+                                                               CSA, GovTech, and IMDA (Singapore) (2025) Quantum-safe migration
+framework for post-quantum readiness and crypto-                     handbook (draft for public consultation). Available at:https://​isomer-​user-​
+graphic transition planning. We defined a cloud threat               conte​nt.​by.​gov.​sg/​36/​11227​d39-​4350-​4ded-​9046-​d62f9​9f561​ab/​Draft
+model that distinguished retroactive confidentiality expo-     ETSI (2020) TR 103 619 V1.1.1: CYBER; migration strategies and recommenda-
+                                                                     tions to quantum safe schemes. Available at:https://​www.​etsi.​org/​deliv​er/​
+sure from forward integrity/authentication risk, mapped              etsi_​tr/​103600_​103699/​103619/​01.​01.​01_​60/​tr_​10361​9v010​101p.​pdf
+that model to concrete enterprise-cloud controls, and          ETSI Quantum-Safe Cryptography Working Group (2020) Quantum Safe
+introduced a reproducible exposure simulation grounded               Cryptography and Security: An Introduction, Benefits, Enablers and Chal-
+                                                                     lenges. ETSI White Paper No. 8, 2nd ed.,
+Gupta and Mittal ﻿Cybersecurity (2026)9:147                                                                                                                     Page 13 of 13
+
+
+
+
+Gidney C, Ekerå M (2021) How to factor 2048-bit RSA integers in 8 hours using              National Institute of Standards and Technology (NIST) (2024) FIPS 204:
+     20 million noisy qubits. Quantum 5:433                                                      Module-Lattice-Based Digital Signature Standard (ML-DSA)
+Global Risk Institute (2024) Quantum Threat Timeline Report 2024                           National Institute of Standards and Technology (NIST) (2024) FIPS 205: State-
+Grover LK (1996) A fast quantum echanical algorithm for database search. In:                     less Hash-Based Digital Signature Standard (SLH-DSA)
+     Proceedings of the 28th annual ACM symposium on theory of comput-                     National Security Agency (NSA) (2024) The Commercial National Security
+     ing (STOC), 212–219                                                                         Algorithm Suite 2.0 and Quantum Computing FAQ. Cybersecurity Infor-
+Iyengar J, Thomson M (2021) QUIC: a UDP-based multiplexed and secure                             mation Sheet, Version 2.1,
+     transport. IETF RFC 9000                                                              Open Quantum Safe Project (2025) liboqs and integrations (Open Quantum
+Kampanakis P (2020) Post-quantum TLS 1.3 and SSH performance (preliminary                        Safe)
+     results), Cisco Security Blog. Available at:https://​blogs.​cisco.​com/​secur​ity/​   Rescorla E (2018) The Transport Layer Security (TLS) Protocol Version 1.3. IETF
+     tls-​ssh-​perfo​rmance-​pq-​kem-​auth                                                       RFC 8446
+Kampanakis P,et al. (2022) Faster post-quantum TLS handshakes without                      Shor PW (1997) Polynomial-time algorithms for prime factorization
+     intermediate CA certificates. Available at:https://​assets.​amazon.​scien​ce/​              and discrete logarithms on a quantum computer. SIAM J Comput
+     e9/​77/​90c96​22241​e2859​8a459​c25b3​8e9/​faster-​post-​quant​um-​tls-​hands​              26(5):1484–1509
+     hakes-​witho​ut-​inter​media​te-​ca-​certi​ficat​es.​pdf                              Sikeridis D, Kampanakis P, Devetsikiotis M (2020) Assessing the overhead of
+Kwiatkowski N, Valenta L (2019) The TLS Post-Quantum Experiment, Cloudflare                      post-quantum cryptography in TLS 1.3 and SSH, ACM CoNEXT. https://​
+     Blog, Available at:https://​blog.​cloud​flare.​com/​the-​tls-​post-​quant​um-​              doi.​org/​10.​1145/​33863​67.​34313​05
+     exper​iment/                                                                          Sikeridis D, Kampanakis P, Devetsikiotis M (2020) Post-quantum authentication
+Kwiatkowski N, Valenta L (2023) Cloudflare now uses post-quantum cryptogra-                      in TLS 1.3: a performance study, Network and Distributed System Security
+     phy to talk to your origin server, Cloudflare Blog, Available at:https://​blog.​            Symposium (NDSS). Available at:https://​www.​ndss-​sympo​sium.​org/​wp-​
+     cloud​flare.​com/​post-​quant​um-​to-​origi​ns/                                             conte​nt/​uploa​ds/​2020/​02/​24203.​pdf
+Montenegro JA, Rios R, Bonilla J (2026) Comparative analysis of post-quantum               Stebila D et al (2025) Hybrid key exchange in TLS 1.3, IETF Internet-Draft (work
+     handshake performance in QUIC and TLS protocols. Comput Netw                                in progress), draft-ietf-tls-hybrid-design, Available at:https://​datat​racker.​
+     275:111957. https://​doi.​org/​10.​1016/j.​comnet.​2025.​111957                             ietf.​org/​doc/​draft-​ietf-​tls-​hybrid-​design/
+Moody D, Perlner R, Regenscheid A, et al. (2024) Transition to post-quantum                Thomson M, Turner S (2021) Using TLS to secure QUIC. IETF RFC 9001
+     cryptography standards. NIST Internal Report 8547 (Initial Public Draft)
+Mosca M (2015) Cybersecurity in an era with quantum computers: will we be
+     ready? NIST 1st PQC Standardization Conference (presentation)                         Publisher’s Note
+National Institute of Standards and Technology (NIST) (2024) FIPS 203:                     Springer Nature remains neutral with regard to jurisdictional claims in pub-
+     Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM)                    lished maps and institutional affiliations.
+

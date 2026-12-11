@@ -1,0 +1,239 @@
+% =====================================================================
+%  Chapter 37
+% =====================================================================
+\chapter{Validating Against an Independent Implementation}
+\label{ch:oracle}
+
+\section{Self-consistency is not validation}
+\label{sec:not-validation}
+
+The most common failure in the validation of a cryptographic implementation
+is not a bug. It is a method. An implementation is written, a test harness
+is written against it, the harness passes, and the result is recorded as
+validation.
+
+Nothing has been validated. What has been shown is that the implementation
+is deterministic: that it produces the same output when given the same
+input. A deterministic wrong implementation is wrong. If the code computes
+the number theoretic transform with the wrong twiddle factor, and the test
+harness calls the same code to compute the expected value, the harness will
+confirm the wrong answer, and it will confirm it exactly, because the wrong
+answer is reproducible.
+
+Three classes of defect survive such a check. A constant transcribed from
+the standard incorrectly is self-consistent, because the wrong constant is
+used consistently. An algorithm step misread is self-consistent, because
+the misreading is applied consistently. And a misunderstanding of the
+standard shared between the implementation and the harness is self-consistent
+in the strongest sense, because the harness was written by the same reader.
+The last of these is the most dangerous, and no amount of additional
+self-checking will detect it.
+
+The only thing that breaks the pattern is a second opinion: an
+implementation of the same standard, written and maintained by someone
+else, against which the first can be compared value by value.
+
+\section{The independent oracle}
+\label{sec:oracle}
+
+The oracle for this book is \code{@noble/post-quantum}, version 0.8.0, a
+JavaScript implementation of FIPS 203, FIPS 204 and FIPS 205 maintained
+independently of the work described here. It is used in three ways.
+
+First, it generates the vectors. A small script asks the oracle to produce
+key pairs, ciphertexts, shared secrets and signatures for fixed seeds, and
+writes them to a JSON file. That file, \code{tests/vectors.json}, is
+published with the book.
+
+Second, it is called directly. Four small scripts bridge the two languages:
+they read a JSON request from a file, perform one operation with the
+oracle's own code, and write a JSON reply. The Python side runs them as
+subprocesses. This is what makes the comparison bidirectional rather than
+merely a comparison against a stored table.
+
+Third, its output is reduced to a form the self-test can carry. The
+self-test does not embed the vectors themselves; it embeds the SHA-256
+hashes of the artefacts, because a hash is enough to detect a difference
+and is small enough to read. The consequence is that the self-test needs
+no network, no third-party library and no oracle: it compares the
+implementation against a constant.
+
+Two properties make this a suitable second opinion. The first is
+independence of authorship: the oracle was not written by the person who
+wrote the implementation under examination, and neither was derived from
+it. The second is that the oracle is itself held to a standard: it is a
+published, audited library that implements FIPS 203, FIPS 204 and FIPS 205
+and is tested against the test vectors those standards publish. Two
+implementations that agree are stronger evidence than one implementation
+that agrees with itself, and the comparison is only meaningful if the
+second implementation is not a copy.
+
+The oracle is also needed only once. Because the vectors it produces are
+published, the comparison can be repeated by a reader with no network, no
+JavaScript runtime and no third-party library at all: the self-test carries
+the SHA-256 hashes of the artefacts the oracle produced and compares the
+implementation against them, so the four known-answer comparisons --- the
+ML-KEM key pair, the ML-KEM ciphertext and shared secret, the ML-DSA key
+pair and the ML-DSA signature --- take under a second on a machine with no
+outbound connectivity. The oracle calls are the part that needs the oracle,
+and they are the part that establishes that the published vectors deserve
+the trust placed in them.
+
+\section{The validation matrix}
+\label{sec:matrix}
+
+The suite is not one test but a matrix of comparisons, distinguished by
+what is compared, in which direction, and how many cases it runs.
+
+\begin{table}[H]
+\centering
+\caption{The validation matrix: what is compared with what, in which
+direction, and how many cases.}
+\label{tab:oracle}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{2.55in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{1.05in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}r@{}}
+\toprule
+Comparison & Direction & Cases \\
+\midrule
+ML-KEM-768 keygen, encapsulate and decapsulate against the published vectors & oracle to this & 15 \\
+ML-KEM-768 ciphertext decapsulated by the oracle & oracle to this & 3 \\
+ML-DSA-65 keygen, sign and verify against the published vectors & oracle to this & 12 \\
+ML-DSA-65 signature verified by the oracle & oracle to this & 3 \\
+ML-KEM-768 over 25 random seeds: keys, ciphertext and secret & oracle to this & 100 \\
+ML-KEM-768 mutual decapsulation over the same seeds & both ways & 50 \\
+ML-KEM-768 implicit rejection on a corrupted ciphertext & both ways & 20 \\
+Determinism, sizes and secret-key layout & this to itself & 10 \\
+Input validation on malformed arguments & this to itself & 6 \\
+AES-256-GCM against the platform's cryptography library & both ways & 40 \\
+HKDF-SHA384 against the platform's cryptography library & both ways & 10 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{The conformance suite.} Thirty-three checks: twenty-seven
+comparisons of the implementation's output against the published vectors,
+and six calls into the oracle that ask it to operate on the implementation's
+output. The first group fixes the absolute values; the second group fixes
+the relationship between the two implementations.
+
+\paragraph{The randomised suite.} One hundred and eighty-six checks, of
+which the bulk are the twenty-five randomised seeds. For each seed the
+implementation generates a key pair and a ciphertext, and six comparisons
+follow: the encapsulation key, the decapsulation key, the ciphertext and
+the shared secret must equal the oracle's, and then the relationship is
+reversed --- the oracle must decapsulate the ciphertext this implementation
+produced, and this implementation must decapsulate the ciphertext the oracle
+produced. The remaining thirty-six checks cover the implicit-rejection
+cases, the determinism and size properties, and the input validation.
+
+The implicit-rejection block deserves a word, because it tests a property
+that is easy to get wrong in the direction of being too helpful. When a
+ciphertext is corrupted, ML-KEM does not report an error. It returns a
+pseudorandom value derived from the secret key's rejection value and the
+corrupted ciphertext, so that a decapsulation oracle cannot distinguish
+failure from a valid ciphertext. The implementation therefore must not
+raise, must return exactly 32 bytes, must return something different from
+the genuine shared secret, and must return exactly what the oracle returns
+for the same corrupted ciphertext. Four checks per corrupted ciphertext,
+five corrupted ciphertexts.
+
+\paragraph{The symmetric comparisons.} Forty AES-256-GCM cases and ten
+HKDF-SHA384 cases, each byte-exact against the platform's own cryptography
+library, over random keys, nonces, plaintexts and associated data. These
+are not cryptographic claims; they are claims of correctness of a
+construction, and a construction is either the same function or a different
+one. The associated data in these comparisons is not empty, because the
+empty case is the one that has been tested most often already.
+
+\paragraph{The self-contained subset.} The nineteen checks of
+\texttt{python3 qbap.py selftest} are the portable core of all of this. They
+include the AES-256 known answer from FIPS 197, Section C.3, the two
+AES-256-GCM known answers from NIST SP 800-38D, the ML-KEM-768 key
+generation, encapsulation and decapsulation vectors of FIPS 203, the
+ML-DSA-65 key generation and deterministic signature vectors of FIPS 204,
+the implicit-rejection case, and six end-to-end protocol checks covering
+the seal-and-verify round trip, the refusal to seal without the model
+binding, the refusal to export an unsigned in-toto envelope, the
+verification of a signed in-toto envelope, and the rejection of a tampered
+model digest.
+
+The acceptance test adds one property that the self-test cannot have by
+itself. It copies the file into an empty directory, installs an import hook
+that blocks five third-party packages by name, and runs the demonstration
+and the self-test there with user site packages disabled. The claim being
+tested is not that the implementation is correct but that it is
+self-contained, and the only honest way to test that is to remove
+everything it might depend on and run it.
+
+\section{What the suite proves, and what it cannot}
+\label{sec:proof}
+
+Read carefully, the matrix says something narrower than "the
+implementation is correct". It says that the implementation agrees, value
+for value, with an independent implementation of the same two standards, on
+fifty-two published cases and on twenty-five randomised ones, in both
+directions, and that its symmetric constructions agree with an
+independent implementation of those constructions on fifty randomised
+cases.
+
+It does not say that the two implementations are secure. It does not say
+that the oracle is correct, though it is audited and widely used for that
+reason. And it does not say that the implementation has no side channel.
+The pure-Python arithmetic has no constant-time property, and no test in
+the suite would detect one, because a timing measurement is not a value
+comparison. Those are the limitations of the reference implementation, and
+they are the reason the primitives are the part to replace.
+
+\section{The discipline of the tests}
+\label{sec:discipline}
+
+Three rules govern how the tests are written, and each of them exists to
+catch a test that passes for the wrong reason.
+
+The first is that the tests assert derived values. Where a test can state
+an expected value --- a known-answer hash, a byte-exact comparison, a
+length --- it states it, rather than comparing one call of the code with
+another call of the code. The comparisons against the platform's
+cryptography library are the clearest case: the expected value comes from
+outside the implementation entirely.
+
+The second is that the negative tests are required to fail. A test that
+asserts a rejection is only worth writing if the rejection is the thing
+that makes it pass. So the tests do not merely check that an exception was
+raised; they check what the exception says. A tampered model digest must
+produce a failure naming the signature; a replayed bundle must produce one
+naming the nonce; a swapped local artefact must produce one naming the
+mismatch. A test that passed because the code crashed on an unrelated line
+would fail, because the message would not match.
+
+The third is that the required-to-fail cases are enumerated. The
+demonstration runs nine: the software digest swapped, the model digest
+swapped, the origin spoofed, a ciphertext bit flipped, the AEAD nonce
+replaced, the expiry backdated, the signature corrupted, the KEM ciphertext
+replaced, and the bundle replayed. Each must be rejected, and the run
+reports a failure if any of them is accepted. The regression suite extends
+the list to twenty-nine checks over the findings of the adversarial review,
+including the unsigned in-toto export, the export of an unverified bundle,
+a downgraded algorithm field, a partial artefact check, a duplicate member
+name in the bundle, and the attempt to override the origin through the
+extension field.
+
+Together these give the suite a property that a self-check does not have:
+it can fail. A test that cannot fail proves nothing, and the discipline of
+the suite is that every test has a condition under which it must fail, and
+that condition is exercised.
+
+\begin{keytakeaways}
+\item An implementation checked against itself proves only that it is
+deterministic, and a deterministic wrong implementation is wrong.
+\item The oracle is a separately maintained implementation of the same two
+standards, used to generate the published vectors and to answer direct
+questions about the implementation's own output.
+\item The suite compares values, not behaviour: thirty-three conformance
+checks, one hundred and eighty-six randomised checks over twenty-five
+seeds, forty AEAD cases and ten key-derivation cases against the platform's
+own library.
+\item Negative tests assert the specific failure, so that a test passing for
+the wrong reason is caught.
+\item The suite proves agreement with an independent implementation. It does
+not prove security, and it does not prove the absence of side channels.
+\end{keytakeaways}

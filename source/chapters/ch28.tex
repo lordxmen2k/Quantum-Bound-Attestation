@@ -1,0 +1,217 @@
+% =====================================================================
+%  Chapter 28
+% =====================================================================
+\chapter{The Signing Oracle}
+\label{ch:signing-oracle}
+
+The adversarial review found three failures that were serious, and the
+seriousness of the third was not in what it broke but in what it gave away.
+The in-toto export of the reference implementation could be used to obtain a
+valid signature over a manifest of the caller's choosing, whether or not
+that manifest was one the protocol would ever accept. The component that
+could do this was not a bug in the signature scheme, and not a bug in the
+binding. It was a component with two capabilities, of which one was used
+without the other.
+
+\section{What a signing oracle is}
+\label{sec:what-is-a-signing-oracle}
+
+A \emph{verification oracle} is a component that answers one question: does
+this artefact verify? It takes a candidate and returns a bit. It is useful
+to an adversary only as an oracle in the strict sense, a machine that is
+asked questions: it leaks a little information per query, it must be
+available to the adversary's queries, and it never hands over anything that
+the adversary could reuse.
+
+A \emph{signing oracle} is a component that produces signatures on demand
+for material supplied by its caller. The difference is not one of degree. A
+verification oracle returns a bit; a signing oracle returns a complete
+artefact, and the artefact is one that every downstream verifier will accept,
+because it carries a valid signature made under a key that the trust anchor
+recognises.
+
+That artefact is exactly what the attacker wants, and this is worth spelling
+out. The purpose of the trust anchor is to let any party check a signature
+without meeting the signer. An attacker who cannot forge an ML-DSA-65
+signature can still ask for one, and if there is a component that will ask
+for one on the attacker's terms, the forgery problem is replaced by a
+service problem. No key is exfiltrated. Nothing is brute-forced. The
+adversary simply presents a manifest and receives a signature over it, and
+the artefact that comes back is indistinguishable from one the legitimate
+signer produced.
+
+Three properties make the oracle worse than a key compromise in practice.
+It signs \emph{anything}, not one chosen artefact, so the adversary chooses
+the content of the signature. It needs no access to the signing key, only
+access to the component that holds it. And its output is public: the
+signature is meant to be published, so an oracle does not even require the
+adversary to be trusted with anything.
+
+One detail of the export sharpens the point. A DSSE signature covers the
+pre-authentication encoding of the payload, not the payload bytes: the
+encoder prepends the type and the length of the payload type, and the length
+of the payload, and the signature is made over that construction. The review
+checked the distinction directly and it held: a signature over the
+pre-authentication encoding verified, and a signature over the raw payload
+did not. The envelope was therefore authentic in exactly the sense the
+ecosystem expects, which is why the oracle's output passed inspection.
+
+\section{How the export became one}
+\label{sec:how-the-export-became-an-oracle}
+
+The in-toto export exists because the design review asked for a profile over
+existing provenance tooling rather than a new format: the same four-way
+binding, expressed as an in-toto Statement v1 inside a DSSE envelope, so
+that consumers which already understand in-toto statements and DSSE
+signatures can check the result without learning anything new. The export is
+also the place where the protocol's signing key is needed, because the
+exported statement is signed again, in DSSE's own pre-authentication
+encoding, for the benefit of the ecosystem's verifiers.
+
+In the reviewed version, the export read a bundle from disk, built a
+statement from it, and signed the statement. It did not verify the bundle.
+The verification routine existed, ran elsewhere, and was never called from
+the export path.
+
+The reproduction is two commands on one file. Take a bundle, and change the
+origin in its manifest so that it reads \code{spiffe://ATTACKER/evil}. The
+verification command is honest about the file:
+
+\begin{codeblock}
+$ qbap.py verify --bundle tampered.json --keys keys.json
+ERROR: SIGNATURE INVALID
+$ qbap.py in-toto --bundle tampered.json --keys keys.json
+$ (exit status 0; exported origin = spiffe://ATTACKER/evil; one signature)
+\end{codeblock}
+
+The exported envelope carries a DSSE signature over the pre-authentication
+encoding of the statement, made under the signer's key, and the library's
+own in-toto verifier confirms it. The bundle that the protocol rejects is
+handed back with a fresh, valid signature over the attacker's manifest, in
+the format that downstream tooling is built to accept. Any service that
+offers the export step to bundles it did not produce is, in effect, an
+attestation authority.
+
+The impact follows from what the exported statement is for. A provenance
+consumer that receives this envelope reads the origin, the expiry and the
+subject digests out of the predicate, and the DSSE signature out of the
+envelope, and concludes that some signer vouched for that combination. In
+this case the signer vouched for nothing at all: it signed a statement it
+had never checked, and the check that would have rejected it was available
+in the same file. The failure is not that the statement is malformed. It is
+that the statement is true, and what it says is the attacker's.
+
+A second defect sat beside it. The export did not require a signing key at
+all: with none supplied it emitted an envelope whose signature list was
+empty, and the envelope was otherwise complete. The deliverable that
+connected this protocol to the ecosystem carried no authentication of any
+kind, and a consumer that accepted it was attesting to whatever the origin,
+expiry and subject digests happened to say. The signature of the manifest,
+which the export carried inside the predicate, was in any case unverifiable
+by a third party, because the manifest itself was not in the envelope.
+
+\section{Where the failure lived}
+\label{sec:where-the-failure-lived}
+
+It is worth being exact about the layer at which this failed, because the
+layer determines the fix. The verification routine itself contained no
+fail-open path: every error handler in the protocol layer fails closed, and
+the review found no exception that returned a success it should not have.
+The three serious findings all lived in the commands around the protocol ---
+the export, the optional artefact comparison and the optional ledger --- and
+this one was the sharpest of them, because the export was the only path in
+which the protocol's own key was used to sign material the protocol had not
+checked.
+
+\section{The fix}
+\label{sec:the-fix}
+
+The corrected exporter verifies the bundle against the trust anchor before it
+signs anything, and refuses to sign a bundle it cannot validate. In the
+library, the export routine takes the trust anchor as an argument, and when
+one is supplied the bundle is verified first; the verification raises on the
+first failure, and nothing is signed. The command line builds the trust
+anchor from the keyring and passes it, so the export path in the tool
+verifies by construction.
+
+The refusal is explicit in two ways. A bundle that fails verification stops
+the export with the verification error that caused the failure, so the
+operator sees whether the problem was a signature, an expiry, a missing
+subject or a tampered digest. An export with no signing key stops as well,
+with a message that states the reason: an in-toto envelope with no signature
+authenticates nothing, and the exporter declines to produce one.
+
+The behaviour is pinned by the regression suite: one test refuses an export
+with no signing key, another refuses the export of a bundle whose origin has
+been changed, and a third confirms that the envelope the exporter does
+produce carries a signature that verifies.
+
+One nuance belongs here, because a description that flatters the fix is
+worth less than one that does not. The verification happens when a trust
+anchor is supplied, and the command line always supplies one. A caller who
+holds the signing key and calls the library directly can still export a
+bundle without a check. That is not an oversight to be papered over: the
+capability to sign is in the hands of the caller by construction, and the
+library cannot prevent a holder of that capability from using it. What the
+library can do, and now does, is make the safe path the easy one and make
+the unsafe path require a deliberate omission.
+
+\section{The rule and its corollary}
+\label{sec:the-rule-and-its-corollary}
+
+The general rule is short. A component that both verifies and signs must
+verify before it signs. The order is not negotiable: signing first and
+verifying afterwards produces an artefact about an unchecked object, which
+is the artefact the adversary wants.
+
+The corollary concerns design rather than code. The ability to mint
+attestations is a capability, in the sense that a capability is something a
+principal holds and can exercise, and it must be separated from the ability
+to check them. The verifier needs public trust material: a public key that
+says which signatures to believe. The signer needs the private key. A
+component that does both holds both, and therefore holds the power to make
+statements on behalf of others --- which is why such a component must be
+the one that checks first, and why a deployment that does not need to sign
+should not hold a signing key at all.
+
+The reference implementation's trust anchor already reflects the separation.
+It carries the signer's public key and the recipient's decapsulation key,
+and it deliberately omits the signer's private key. The command-line
+verification path is weaker than the anchor it builds, because it loads the
+whole keyring file into memory before discarding the private key from the
+anchor; the review recorded that as a finding, and the fix is a property of
+how the verifier host is provisioned rather than a change to the protocol
+layer. The exporter, by contrast, must hold the private key, because signing
+is its purpose, and that is precisely why it is the component that verifies
+before it signs.
+
+The separation also decides where a deployment puts the export step. A
+component that only checks bundles needs no signing key and can be given
+public trust material alone. A component that signs needs the private key,
+and must therefore be the point at which the trust anchor is consulted. A
+design that wants both from one binary, with one key file, has chosen to
+merge two capabilities, and it has done so knowingly.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_oracle.pdf}
+\caption{The signing oracle, before the fix: a caller hands the exporter an
+unverified bundle and receives a signature over it. After the fix, the
+exporter verifies the bundle first and refuses to sign anything it cannot
+validate.}
+\label{fig:oracle}
+\end{figure}
+
+\begin{keytakeaways}
+\item A signing oracle returns artefacts that verify, which is what an
+adversary needs; a verification oracle returns only a bit.
+\item The oracle in this protocol signed any manifest it was handed, without
+checking it, and returned a signature in the format downstream tooling
+accepts.
+\item The fix is an order of operations: verify against the trust anchor
+first, sign second, and refuse to sign an invalid bundle.
+\item The rule generalises: a component that both verifies and signs must
+verify before it signs.
+\item The corollary is about design. Minting attestations and checking them
+are separate capabilities and should not live in the same process.
+\end{keytakeaways}

@@ -1,0 +1,1482 @@
+                                                             Quantum error correction well below the color code threshold
+
+                                                  Ali Lavasani,1 Adam P. Reed,1 Joan M. Dreiling,1 Annie J. Park,1 Michael Mills,1 Matteo Puviani,2
+                                                 Gabriel Matos,2 M.S. Allman,1 Noah Berthusen,1 Natalie C. Brown,1 Victor E. Colussi,1 Brian Estey,1
+                                               Cameron Foltz,1 Daniel Gresh,1 Reza Haghshenas,1 Akhil Isanaka,1 Nikhil Kotibhaskar,2 Anthony Ransford,1
+                                                 Ciarán Ryan-Anderson,1 Brian Neyenhuis,1 David Hayes,1 Tzvetan S. Metodi,1 and Andrew C. Potter1
+                                                                                     1
+                                                                                       Quantinuum, Broomfield, CO 80021, USA
+                                                                    2
+                                                                        Quantinuum, Partnership House, Carlisle Place, London, SW1P 1BX, UK
+                                                            Quantum error correction enables scalable fault-tolerant quantum computation by suppressing
+                                                         logical errors exponentially with code distance once physical error rates fall below a critical threshold.
+                                                         Here we demonstrate below-threshold operation of triangular color codes with distances d = 3, 5, and
+                                                         7 on Quantinuum’s Helios trapped-ion quantum processor. Leveraging both circuit- and hardware-
+                                                                                                                                            −6
+                                                         level leakage reduction schemes, we achieve logical error rates as low as 5+4
+                                                                                                                                     −2 ×10    , and demonstrate
+                                                                                                                      +3
+arXiv:2610.24077v1 [quant-ph] 16 Oct 2026
+
+
+
+
+                                                         error suppression by over an order of magnitude, Λ = 12−2 , with each successive increase in code
+                                                         distance. Moreover, we demonstrate below threshold scaling of error rates for Clifford two-qubit
+                                                         randomized benchmarking circuits when encoded in d = 3, 5 color codes, achieving logical error rate
+                                                                     −5
+                                                         of 7+3
+                                                             −3 × 10     per logical two-qubit Clifford at distance 5 with a suppression factor of Λ = 9+8  −3 . We
+                                                         compare logical performance for existing near-optimal algorithmic decoders, and both convolutional
+                                                         neural network and transformer-based neural network decoders capable of real-time decoding an
+                                                         order of magnitude faster than the syndrome extraction rate. These results approach the logical
+                                                         error rates required for megaquop-scale quantum computation and indicate that scaled trapped-ion
+                                                         processors could reach application-relevant performance with substantially smaller code blocks than
+                                                         indicated by previous results in other qubit modalities.
+
+
+                                               Quantum error correction (QEC) encodes quantum in-               Unless otherwise specified, reported uncertainties denote
+                                            formation redundantly across multiple physical qubits so            1σ (68%) Wilson confidence intervals. We use the combi-
+                                            a few physical component failures in the circuit would not          nation of hardware-level leakage repump and circuit level
+                                            cause the entire computation to fail. However, this re-             leakage reduction methods to mitigate the effects of leak-
+                                            dundancy introduces additional opportunities for failure            age errors. Furthermore, we train two complementary
+                                            and increases the expected number of physical compo-                neural-network decoders, a convolutional neural network
+                                            nent failures. Thus QEC involves a fundamental trade-               (CNN) and a round-token transformer (RTT) on emula-
+                                            off: greater redundancy allows more errors to be cor-               tor data and apply them to the hardware data for mem-
+                                            rected while simultaneously increasing the expected num-            ory experiments without further fine-tuning. Both mod-
+                                            ber of errors. According to the threshold theorem [1–3]             els exhibit below-threshold distance scaling and compara-
+                                            if p, the probability that each physical component fails,           ble logical performance (Table I). Their inference latency
+                                            is less than a threshold value pth , then increasing the            of few hundred microseconds offers a route to real-time
+                                            redundancy improves the error correction faster than it             decoding.
+                                            introduces errors. For topological quantum error cor-               Triangular Color Code: The triangular color code
+                                            recting codes, this is manifested in the distance scaling           family is a self-dual CSS topological quantum error
+                                                                    d+1
+                                            formula pL ∝ (p/pth ) 2 , where d is the code distance              correcting code family with code parameters J(3d2 +
+                                            and pL is the failure probability of the encoded logical            1)/4, 1, dK for odd d, defined based on the honeycomb
+                                            circuit [4–7]. The ratio Λ ≡ ppth quantifies how strongly           tiling of the equilateral triangular surfaces (see Fig. 1(a)).
+                                            pL gets suppressed when increasing the code distance,               The qubits are placed on the vertices, and each face f
+                                            and is a measure of how far the physical error rate lies            corresponds to both Q   an X-type and  Q a Z-type stabilizer
+                                            below the threshold.                                                generator, given as i∈f Xi and i∈f Zi respectively.
+                                                                                                                The logical X and Z operators are the product of X and
+                                               In this work we demonstrate below threshold distance
+                                                                                                                Z on all qubits. Since the code is self-dual, both the
+                                            scaling for memory experiments and Clifford two-qubit
+                                                                                                                logical Hadamard gate H and the logical phase gate S
+                                            randomized benchmarking circuits encoded in the tri-
+                                                                                                                are transversal. Since it is a CSS code and thanks to the
+                                            angular color code [8–15] on the Quantinuum’s Helios-1
+                                                                                                                all-to-all connectivity of the ion-trap devices, the logical
+                                            trapped-ion quantum processor (QPU) [16]. We achieve
+                                                                                                                CNOT gate between two logical code blocks can also be
+                                            logical error rates of 5.5+0.4
+                                                                       −0.4 × 10
+                                                                                −4
+                                                                                    , 3.8+1
+                                                                                         −1 × 10
+                                                                                                 −5
+                                                                                                    and
+                                              +4     −6
+                                                                                                                done transversally. Therefore the whole Clifford group
+                                            5−2 × 10 per syndrome extraction cycle for color codes              can can be done transversally, making this code family
+                                            of distances 3, 5 and 7 respectively, which corresponds to          particularly interesting for ion-trap platforms.
+                                            the suppression factor of ΛMem. = 12+3   −2 and error rates         Leakage Reduction: All leading quantum comput-
+                                            of 7+1
+                                                 −1 ×  10 −4
+                                                             and 7 +3
+                                                                   −3 × 10 −5
+                                                                              per  logical Clifford gate        ing modalities are susceptible to qubits leaking outside
+                                            for color codes of distances 3 and 5 respectively, which            their computational subspace [17–20], a source of error
+                                            corresponds to the suppression factor of ΛLog.           +8
+                                                                                            3/5 = 9−4 .         that can significantly degrade the performance of QEC
+                                                                                                                              2
+
+
+
+
+FIG. 1. Triangular color code distance scaling a) Triangular color codes at distances 3,5 and 7. The gold dots represent
+physical qubits, and faces correspond to the code stabilizers. For distances d = 3, 5 we run 6 and 2 parallel memory experiments
+per shot. b) The SWAP-superdense syndrome extraction circuit. The bottom figure shows the mapping between the wires
+in the circuit and the qubits in each face. For four-qubit faces, the missing wires should simply be dropped from the circuit.
+The mapping changes after each syndrome extraction round, with a period of three, to ensure each data qubits eventually gets
+swapped with a fresh syndrome qubit. c) The distance scaling plot; both simulation and Helios-1 data points correspond to
+decoding by Tesseract decoder. The errors for simulation data points are smaller than their markers and hence not shown.
+
+
+codes [21, 22]. Helios QPUs use trapped 137 Ba+ ions as             At this operating point, the repump scheme adds no
+qubits, where a physical qubit’s computational subspace           time to a circuit and negligible gate error. The repump
+is defined by a pair of hyperfine levels that lie close in        cycles occur in parallel with ground-state cooling, and
+energy to six additional levels into which the qubit can          both operations overlap with ion transport during qubit
+leak, as shown in Fig. 2(a). Leaked population can per-           sorting (see Supplement A 1). More cycles fit within the
+sist in these levels until a mid-circuit reset returns it to      cooling time but could increase gate error, so we limit
+the qubit subspace. Without mitigation, gates involving           the scheme to three cycles (see Supplement A 2). With
+leaked qubits spread errors to other qubits, so a single          hardware-level leakage repump, the LER improves at all
+leakage event can trigger a cascade of circuit faults and         distances, as shown in Fig. 2(c).
+cause a logical error.
+                                                                     In addition to hardware-level leakage reduction, we use
+   We mitigate leakage using two complementary ap-                the SWAP-LRU circuit shown in Fig. 1(b) to measure
+proaches. First, at the hardware level, we introduce              the color code stabilizer generators associated to a six
+and implement a mid-circuit leakage repump scheme on              qubit face. For faces with four qubits, we simply re-
+Helios-1 that optically pumps leaked population back              move the missing qubits and their corresponding gates.
+into the qubit subspace. Second, at the circuit level, we         We call this circuit SWAP-superdense, as it is a slight
+use a SWAP-based leakage-reduction unit (LRU) that                modification of the superdense syndrome extraction cir-
+swaps out data qubits for syndrome extraction ancilla             cuit [27]. A similar circuit using CXSWAP gates was pro-
+which are then measured and reset [18, 23–25].                    posed in Ref. [25]. The all-to-all connectivity of Helios
+   The hardware-level scheme repumps leaked population            allows the SWAP gate in the SWAP-superdense circuit to
+to the computational subspace using the state-selective           be implemented through software-level qubit relabeling,
+transitions shown in Fig. 2(a). Within each repump cy-            and hence reduces the syndrome extraction depth by one
+cle, these transitions are driven sequentially to address         compared to the original superdense circuit. The clas-
+all six leakage levels. Because each cycle returns nearly         sical feedback at the end of the circuit is implemented
+half of the remaining leaked population to the computa-           virtually in software by updating the Pauli frame. We
+tional subspace, leakage decreases exponentially with the         measure all the stabilizer generators in parallel, with the
+number of cycles [26]. We measure the leaked population           scheduling per face shown at the bottom of Fig. 1(b). The
+versus cycle number, shown in Fig. 2(b), and find that            syndrome extraction schedule is cycled through three dis-
+the suppression is 6.5(1)× after three cycles, the operat-        tinct orderings (Fig. 1(b)), to ensure that all data qubits
+ing point we use in this work.                                    get swapped over the course of three syndrome extrac-
+                                                                                                                                                                   3
+
+(a)                                       (b)                                                                               (c)
+                                                                                                                 Data
+2
+    P3=2                    qubit                                       10 0                                     Fit
+                            leakage
+
+
+
+
+                                          Relative Leaked Population
+2
+ D5=2
+                                                                                                  6.5(1)× suppression
+                                                                       10 −1
+
+
+
+
+2
+    S1=2                                                               10 −2
+
+
+                                                                               0   1     2    3    4     5   6   7      8
+                                                                                       Number of Repump Cycles
+
+
+FIG. 2. Hardware-level leakage reduction a) Leakage repump scheme for 137 Ba+ . State-selective, narrow-linewidth
+transitions (red arrows) sequentially transfer leaked population to three 2 D5/2 states. After each of these transitions, the
+transferred population is driven (orange arrows) to 2 P3/2 , which decays predominantly to 2 S1/2 (dashed arrows). b) Leaked
+population versus number of repump cycles, normalized to the zero-cycle mean (see Methods). Gray dashed lines mark the
+three cycles used in this work and the corresponding suppression. c) Logical error rate (LER) per syndrome-extraction round,
+with and without circuit-level LRU and hardware-level leakage repump. Hardware-level leakage repump improves the observed
+LER by 4× and 8× for d = 3 and 5 respectively, compared to the circuit-level LRU alone.
+
+
+tion cycles. Using this scheduling, qubits in the bulk get                                             mary decoder. While Tesseract achives near optimal per-
+swapped at every syndrome extraction round, qubits at                                                  formance, it is generally not fast enough to be used in real
+the boundary get swapped twice in every three rounds                                                   time. Hence, to explore potential near optimal real-time
+of syndrome extraction and the qubits at the corners get                                               decoding solutions, we also consider three streaming de-
+swapped once in every three syndrome extraction cycles.
+LRU helps with taking care of leaked qubits that stay
+leaked after hardware-level leakage repump.
+Logical Memory Experiment Setup: The memory
+experiment we run is as follows: we prepare the code state
+in one of the six logical Pauli bases {|±⟩ , |i±⟩ , |0⟩ , |1⟩},
+measure the full set of stabilizer generators for r = 20 cy-
+cles, and then we perform a logical measurement in the
+appropriate basis at the end. For preparing the logical
+state, we initialize all qubits in the |0⟩ state and measure
+all the X stabilizers once using the Bell-flag circuit [28]
+(see Supplementary Material) to prepare the logical |0̄⟩
+state and then rotate it to the desired logical state us-
+ing the required transversal Clifford gate. For logical
+measure-out, we rotate the logical state back to the |0̄⟩
+state and then measure-out all physical qubits. We use
+the SWAP-superdense circuit shown in Fig. 1(b) for syn-
+drome extraction. At the end of the experiment, we feed
+the syndrome data from the entire circuit to the decoder
+to decode the value of the logical measurement. The ex-
+periment is run for color codes of distance d = 3, 5 and 7.
+Distances d = 3, 5 and 7 require 13, 37 and 73 qubits per
+memory experiment. Thus, to make the total number of
+                                                                                                       FIG. 3. Decoder statistics Decoding time distributions for
+qubits utilized in each shot be almost the same, we run 6,                                             streaming Frontier, CNN and RTT decoders across all three
+2 and 1 experiments in parallel in each shot for d = 3, 5                                              code distances; h(t) dt corresponds to the fraction of rounds,
+and 7 respectively(see Fig. 1(a)).                                                                     across all shots of a given distance, that took between t and
+Decoding: Throughout this work, we use Tesseract [31],                                                 t + dt milliseconds to process. The numbers for the streaming
+an A∗ -search based most likely error decoder, as our pri-                                             Frontier is from its WASM implementation.
+                                                                                                                                           4
+
+
+TABLE I. Memory experiment statistics for increasing code distance d. Each shot included r = 20 rounds of syndrome
+extractions. The number of failures indicates the number of shots with a logical error detected upon readout. The logical error
+rate (LER) is reported with 1σ (68%) Wilson confidence intervals. Results are reported for Tesseract [29], Frontier [30], and
+the two machine learning decoders trained on the Helios emulator: namely, 3D convolutional neural network (CNN) based and
+round-token transformer (RTT) based architectures.
+                                Tesseract                      Frontier                      CNN                         RTT
+  d   shots (r=20)
+                     failures          LER          failures         LER          failures       LER          failures         LER
+                                               −4                            −4                          −4                           −4
+  3      15,840        178        5.5+0.4
+                                     −0.4 × 10        166       5.1+0.4
+                                                                   −0.4 × 10        171      5.3+0.4
+                                                                                                −0.4 ×10        172      5.3+0.4
+                                                                                                                            −0.4 × 10
+  5      21,600         17        3.8−0.8 × 10−5
+                                     +1
+                                                      18        4.0−0.9 × 10−5
+                                                                   +1
+                                                                                     37         +1
+                                                                                               8−1 ×10 −5
+                                                                                                                 29         +1
+                                                                                                                           7−1 × 10 −5
+
+                                             −6                            −6                          −6                           −6
+  7      29,000          3          5+4
+                                     −2 × 10           3          5+4
+                                                                   −2 × 10            3        5+4
+                                                                                                −2 ×10            5        8+5
+                                                                                                                            −3 × 10
+
+
+
+
+coders for the memory experiment: a streaming version                     the neural network decoders. Frontier can keep up with
+of Frontier [30], which is a pruned dynamic-programming                   syndrome generation, and the neural decoders offer low-
+decoder, a 3D convolutional neural network (CNN), and a                   latency inference compatible with real-time operation on
+round-token transformer (RTT), named this way because                     the trapped-ion device. Ultimately, a hybrid approach
+it encodes each syndrome extraction round into a to-                      like that proposed in Ref. [37] could prove to be an effec-
+ken. The Tesseract and Frontier decoders, are configured                  tive real-time decoding strategy, where a neural architec-
+with a detector error model (DEM) built using Stim [32],                  ture resolves easy syndromes and an algorithmic decoder
+based on a simplified stochastic Pauli error model of the                 resolves what remains.
+Helios error channels. Both neural-network decoders are                   Distance Scaling Experimental results: To find the
+trained solely on data generated by the Helios-1 emula-                   logical error rate per syndrome extraction round (LER),
+tor, running the same circuits that were run on hardware,                 one can run memory experiments for different number
+to capture detailed hardware noise without relying on a                   of rounds r, estimate the failure probability PL (r) as a
+DEM. They are applied to hardware data without further                    function of r and extract the LER from fitting PL (r)
+training or fine-tuning. The CNN learns local space–time                  to the experimental data. However, for extremely small
+fault patterns through convolutions; the transformer en-                  values of LER where failures are significantly rare, es-
+codes each round into a token, a vector of numerical fea-                 timating PL (r) with a reasonable error bar even for a
+tures learned from the syndrome data, and learns tem-                     single value of r is already challenging, making it im-
+poral correlations through an attention mechanism [33].                   practical to estimate PL (r) for multiple values of r with
+The methods section provides further details on all three                 error bars that are good enough for fitting. Here we es-
+decoders; neural net architecture (Figs. 13 and 16) and                   timate LER from a single r = 20 point instead, using
+training details are provided in the Supplementary Ma-                                                          nF /n
+                                                                          the approximate formula LER = r+1/2         , with nF and n
+terial.
+                                                                          denoting the total number of failures and total number
+   All three streaming decoders support processing syn-                   of shots (summed over all bases) respectively, and r = 20
+drome data as they arrive. Therefore, while all decod-                    denoting the number of syndrome extraction cycles. The
+ing in this work has been done offline, the syndromes                     factor of 1/2 accounts for the logical state preparation
+have been fed to the streaming decoders one round at                      error, as it is essentially half of a syndrome extraction
+a time to study their processing time that is relevant                    cycle (see Supplementary Material). The detailed exper-
+for real time decoding. The Frontier decoding algo-                       imental results are listed in Table I. All decoders show de-
+rithm is naturally amenable to be used in the stream-                     creasing logical error rates with increasing code distance.
+ing mode (see Methods). For the CNN, online predic-                       The algorithmic decoders are technically indistinguish-
+tions reuse cached activations—the intermediate numer-                    able within 1-σ error bars, and the two neural-network
+ical values computed at each network layer, which en-                     decoders achieve comparable logical performance to al-
+code learned features of the syndrome history—and re-                     gorithmic decoders. By fitting the experimental data to
+compute only the temporal boundary region affected by                     the ansatz log(LER(d)) = − log(Λ)  2 d + c, we find sup-
+each new round, whose extent depends on the number
+                                                                          pression factors of ΛTesseract = 12+3                    +2
+                                                                                                                −2 , ΛFrontier = 11−2 ,
+of convolutional blocks. A running sum preserves tem-
+poral averaging over the complete available history. The                  ΛCNN = 7+1                    +1
+                                                                                     −1 and ΛRTT = 8−1 using the Tesseract, Fron-
+RTT processes each new round by reusing stored repre-                     tier, CNN and RTT decoders respectively. Figure 1(c)
+sentations of earlier rounds and updating running sums                    shows the Tesseract decoding results on hardware and
+used to average the token features for the final prediction.              simulation data.
+Moreover, we implemented the streaming version of Fron-                   Error analysis: Beyond the logical error rate, the mem-
+tier in WebAssembly (WASM), which is supported by                         ory experiments produce a trove of syndrome data that
+our real-time control stack [34–36] (see Methods). Fig. 3                 provides experimental data about the underlying hard-
+shows the processing time per round for Frontier and                      ware error sources and their correlations. Fig. 4(a) shows
+                                                                                                                              5
+
+the probability of measuring a non-trivial syndrome ps
+at each round for different distances. Syndromes cor-
+responding to weight 4 and 6 stabilizers are separated
+as they naturally have different probabilities of return-
+ing 1. The light lines correspond to individual stabilizers
+and the dark lines correspond to their average at each
+round. As is clear from Fig. 4(a), average ps remains
+stable in the span of a shot as well as between different
+distances. Early in the data taking, selected stabilizers
+were elevated at certain rounds. These syndrome signa-
+tures exposed inaccuracies in the qubit phase tracking
+on Helios, which were remedied with software improve-
+ments removing the spurious syndromes (see Supplemen-
+tary Material). We include data both with and without
+the phase tracking improvement in the main data sets,
+as the additional phase errors were routinely corrected
+in QEC and did not significantly affect the LER. How-
+ever, this example illustrates how syndrome “error spec-
+troscopy” can provide powerful insights into hardware
+error mechanisms that may evade traditional diagnostics
+and enable the improvement of quantum processors.
+   Fig.        4(b)
+                  p    shows    the    Pearson     correlation
+Cov(X, Y )/ Var(X)Var(Y ) between different syn-
+dromes in the d = 7 experiments. The dashed lines
+show the range of syndromes that belong to the 10th
+syndrome extraction round. The data demonstrates that
+each syndrome is only correlated with the syndromes be-
+longing to the same round and the neighboring rounds,
+indicating the absence of significant time-correlated
+errors.
+   Lastly, we use the Helios-1 QPU emulator to estimate
+the contributions of different error sources to 1/Λ, follow-
+ing the procedure in Ref. [38]. As expected, two qubit
+gate error is the dominant noise source at 43%, followed
+by 36% memory errors mostly related to transport and
+13% from mid-circuit measurement and reset cross talk            FIG. 4. Syndrome error analysis a) Average non-trivial
+(MCMR). Leakage is a share of each of these noise chan-          syndrome density (ps ) per round. Faded lines correspond
+nels. If we add the leakage contribution to all channels, it     to specific stabilizers, and bold lines indicate shot-averaged
+amounts to 41% of 1/Λ, which is mostly turned into de-           quantities for each distance. Syndromes corresponding to
+polarizing noise in the qubit space using leakage repump.        weight w = 4 and weight w = 6 stabilizers are averaged sep-
+                                                                 arately. b) Correlation between detector firings. The dashed
+Clifford Randomized Benchmarking: We study the
+                                                                 lines show the range of detectors corresponding to the 10th
+performance of logical Clifford two-qubit randomized             round of syndrome extraction, showing that correlations with
+benchmarking [39, 40] (2QRB) circuits when each qubit            the 10th round are only significant in the 9th and 11th rounds.
+is encoded in a color code block of distances d = 3, 5.          A discrete color map is used for better contrast (see Supple-
+We also run the 2QRB circuits unencoded for compari-             mentary Material for analogous plots with continuous color
+son. A 2QRB circuit of length m consists of a sequence           maps for all distances). c) Error budget for 1/Λ, estimated
+C1 , C2 , · · · , Cm of two-qubit Clifford gates, each chosen    from simulation.
+uniformly at random, applied to the |00⟩ state and fol-
+lowed by the Clifford gate Cinv = (Cm Cm−1 · · · C1 )−1
+and then measurement in the computational basis. We              after each 7 logical Clifford gates, as the syndrome ex-
+compile each Ci in terms of H, S, S † , SWAP and CNOT            traction circuit has itself CNOT-depth of 7. Lastly, we
+gates plus the Paulis. The SWAP gate is implemented              run 37, 3 and 1 2QRB circuits in parallel in each shot
+in software through relabeling in both encoded and un-           for unencoded, d = 3 and d = 5 experiments respec-
+encoded circuits. For the encoded circuits, since logical        tively, which makes all experiments utilize roughly the
+gates are implemented purely transversally, there is no          same number of physical qubits in each shot, similar to
+need to extract syndromes after each logical gate to pre-        the memory experiments. d = 7 2QRB circuits require
+vent the spread of errors within each code block. Instead,       more qubits than what is available on Helios-1 and hence
+we add SWAP-superdense syndrome extraction circuits              are not considered in this section.
+                                                                                                                           6
+
+                                                                using a better decoder which can reason about leakage
+                                                                errors [52–55]. Given that leakage repump is not per-
+                                                                fect and some fraction of leaked qubits remain leaked,
+                                                                such a decoder can prove useful even while using leak-
+                                                                age repump. It is worth noting that this will also help
+                                                                the decoding latency of the algorithmic decoders, since a
+                                                                simple DEM which does not include leakage makes the
+                                                                decoder search for higher order errors to solve for a syn-
+                                                                drome related to leakage.
+                                                                   Both neural network decoders have been trained on
+                                                                emulator data. Although a great effort has been put
+                                                                into arriving at a faithful emulation, there could still be
+                                                                error channels on the device that are not captured by
+                                                                the emulation. Furthermore, the emulator data has been
+                                                                generated using stabilizer simulations which only approx-
+                                                                imates the effects of non-stabilizer errors like coherent
+FIG. 5. Clifford 2QRB a) the Failure rate PL (m) of unen-       memory errors on the device. As such, it is interesting to
+coded and encoded Clifford 2QRB circuits for different 2QRB
+                                                                study fine tuning ML decoders on hardware data to im-
+sequence lengths m. b) Logical error rate per Clifford gate ε
+for distances d = 3, 5. We extract ε assuming the decay form
+                                                                prove their accuracy. Since it is challenging to generate
+PL = A(1 − 34 ε)m + 34 . The error bars on simulation data      very large amount of hardware data on an ion-trap de-
+points are smaller than their marker and hence are omitted.     vice for training, one needs to find an efficient fine-tuning
+                                                                method that works well on small data sets.
+                                                                   Logical fidelity estimation via direct sampling will be-
+                                                                come harder as the hardwares improve and scale. There-
+  Fig. 5(a) shows the experimentally observed failure           fore it is inevitable to use alternative methods for logical
+rates PL when sampling 2220, 1110 and 666 circuits of           benchmarking which have better scaling in terms of re-
+sequence lengths m = 69, 139 and 209 respectively. Each         quired sample size [56, 57]. It is interesting to study these
+sampled circuit has been run once unencoded, and once           methods in the context of this experiment and compare
+encoded in d = 3, 5 color codes. The encoded circuits           their estimate with what direct sampling yields. Another
+for m = 69, 139 and 209 have 9, 19 and 29 rounds of             closely related direction is to use syndrome data to learn
+syndrome extractions respectively, and have been de-            the circuit error models [58] which in turn can improve
+coded offline using Tesseract decoder for optimal perfor-       both decoding and logical benchmarking accuracy. This
+mance. By fitting the experimental data to the ansatz           direction could prove fruitful for studying error-floors on
+log( 34 − PL (m)) = m log(1 − 43 ε) + c (see Supplemen-         Helios as well.
+tary Material), we find error rates per Clifford gate of
+εunenc. = 9.5+0.6
+               −1.4 × 10
+                         −4
+                            , ε3 = 7+1
+                                    −1 × 10
+                                            −4
+                                               and ε5 =
+ +3       −5
+7−3 × 10 for unencoded, d = 3 and d = 5 circuits re-
+                                                                                    Acknowledgments
+spectively. The observed logical error rates correspond
+to the suppression factor of ΛLogic    +8
+                                3/5 = 9−4 (see Fig. 5b).
+                                                                   We acknowledge the entire Quantinuum team for in-
+Discussion: Assuming a Clifford plus T model of uni-            numerable contributions towards the design and opera-
+versal quantum computation with T gates teleported via          tion of the Helios quantum computer. We specially thank
+magic state injection, a general circuit encoded in color       David Amaro and Pablo Andres-Martinez for helpful dis-
+code will have three non-trivial components: magic state        cussion and feedback on the manuscript.
+preparation, two qubit Clifford gates and syndrome ex-
+traction gadgets. This work demonstrates high accuracy,
+below threshold implementation of the last two compo-
+nents on an ion-trap device. What remains is demon-                                      Methods
+strating below threshold scaling of high-fidelity color code
+magic state preparation [41–51]. Furthermore, teleport-                           A.   Leakage repump
+ing T gate via magic state injection requires real-time
+decoding, which the results in this work suggests is al-           The goal of hardware-level leakage reduction is to re-
+ready viable for near optimal decoders. Hence a natural         pump leaked population into the computational sub-
+next step is to demonstrate below threshold behavior on         space, thereby converting leakage into errors that can be
+a full Clifford plus T circuit encoded in color code using      handled by standard qubit-based quantum error correc-
+real-time decoding of the syndromes.                            tion techniques. For Helios QPUs, each qubit is encoded
+   While this work highlights the improvement leakage re-       in a pair of first-order magnetically insensitive levels in
+pump has on logical fidelity, it is interesting to study how    the 2 S1/2 electronic ground state of a 137 Ba+ ion, namely
+much of this improvement can be reclaimed by simply             the ‘clock’ states {|F =1, mF =0⟩, |F =2, mF =0⟩} =
+                                                                                                                         7
+
+{|0⟩, |1⟩}, while the remaining six hyperfine levels form                    B.   Decoding methodology
+the leakage subspace [16].
+   To address all six leakage levels, we employ an opti-                     1.   Frontier Streaming Decoder
+cal pumping scheme that extends the state preparation
+technique presented in Ref. [59]. Each cycle of the re-           The original formulation of Ref. [30] is naturally an of-
+pump scheme, depicted in Fig. 2(a), consists of eight          fline decoder: the complete measured syndrome s is sup-
+state-selective 1762 nm pulses (one for each F = 2 leakage     plied to the decoder before the ordered recursion begins.
+level and two for each F = 1 leakage level) that sequen-       The deadline ordering used there starts from the natural
+tially drive electric-quadrupole transitions between the       ordering of the fault locations and rearranges variables so
+leakage subspace and the three F = 1 levels in 2 D5/2 .        that detector rows tend to close early while keeping the
+Selection rules and the hyperfine splitting of 2 D5/2 allow    active boundary small. Importantly for real-time decod-
+individual addressing of leakage levels, leaving the qubit     ing, this ordering remains close to the temporal circuit
+clock states largely unperturbed, similar to the approach      ordering; the original work explicitly notes this as desir-
+of Ref. [26]. To further minimize off-resonant coupling        able for future online implementations. This motivates
+to the qubit levels, the amplitude of each 1762 nm pulse       the streaming formulation used here, in which the same
+is shaped to suppress spectral sidebands that could er-        Frontier recursion and ordering are retained but detector
+roneously drive transitions involving the computational        outcomes are supplied incrementally as the experiment
+subspace.                                                      proceeds.
+   Following each 1762 nm pulse, 614 nm light drives              We consider streaming decoders parameterized by a
+2
+  D5/2 ↔ 2 P3/2 via an electric-dipole transition, from        temporal window W . Here, W denotes the number of
+which population spontaneously decays to 2 S1/2 , 2 D5/2 ,     syndrome rounds available when a round at the leading
+and 2 D3/2 with branching ratios 0.74, 0.23, and 0.03,         edge of the window is processed. In zero-lag streaming,
+                                                               corresponding to W = 1, detector round R is processed
+respectively [60]. Population that returns to 2 D5/2 is
+                                                               as soon as it is observed. No future detector outcomes are
+re-excited by the same 614 nm light, while population in
+2                                                              available when the current round is processed, although
+  D3/2 is cleared by 650 nm light, which is left on through-
+                                                               information from all previous rounds remains represented
+out the repump sequence.
+                                                               in the persistent Frontier state. In fixed-lag streaming,
+   Figure 2(b) shows the leaked population as a function       with W > 1, Frontier processing trails syndrome acquisi-
+of the number of repump cycles, which we use to char-          tion by L = W − 1 rounds. The part of the model associ-
+acterize leakage suppression. To prepare the leaked pop-       ated with round t is processed only after syndrome data
+ulation, we use Doppler cooling to leave each ion in an        through round t + W − 1 have been acquired. The addi-
+incoherent mixture of the eight 2 S1/2 hyperfine levels, so    tional lookahead changes the information available when
+that most of the population starts in the leakage sub-         the practical finite-K, ∆ decoder performs its pruning. In
+space. We then apply n repump cycles, followed by a            practice, this allows later detector outcomes to eliminate
+ternary measurement that classifies each shot as |0⟩, |1⟩,     incompatible hypotheses before they occupy the retained
+or leaked [16].                                                frontier, leading to tighter decoding times, see below.
+   We extract the leakage suppression by independently            The streaming construction used here and below in
+fitting the leaked fraction of the 16 qubits in the eight      the neural network decoders should also be distinguished
+gate zones. The leaked fraction Pi (n) of qubit i after n      from the standard (w, c) overlapping-window decoder [4,
+repump cycles is estimated from 1,000 shots and fit to         61, 62]. In that formulation, w syndrome rounds are de-
+Pi (n) = ai rin + bi by nonlinear least squares with all pa-   coded together, but only the correction associated with
+rameters free, weighted by binomial uncertainties. Here        the first c ≤ w rounds is committed; the remaining ten-
+ri is the decay factor, bi is the leakage floor, and ai is     tative correction is discarded, the committed correction
+the initial leaked fraction above the floor. Averaging         is propagated into the subsequent syndrome, and the de-
+over all qubits gives a = 0.786(3), b = 4.9(6) × 10−3 ,        coding window is advanced by c rounds before the pro-
+and r = 0.529(3), corresponding to a suppression of            cedure is repeated. Our fixed-lag Frontier decoder has
+1/r = 1.89(1)× per cycle with uncertainties represent-         a superficially similar information horizon; however, it
+ing one standard deviation. At the three-cycle operating       has different semantics. Frontier does not independently
+point, averaging the per-qubit fitted ratios Pi (0)/Pi (3)     decode each W -round window or commit a physical cor-
+gives a suppression of 6.5(1)×, corresponding to a rela-       rection whenever the window advances. Instead, the re-
+tive residual leaked fraction of 0.153(2). These results       tained distribution over Frontier states persists across the
+are in rough agreement with numerical simulations of           entire circuit, so information accumulated before the cur-
+the repump sequence, which predict that after three cy-        rent window is carried forward in the soft decoder state.
+cles a qubit starting in a uniform mixture over the leak-      In this sense, W in our streaming decoder specifies a
+age subspace L ends in |0⟩, |1⟩, or L with probabilities       lookahead or processing lag, rather than the size of a re-
+p(0|L) = 0.78, p(1|L) = 0.10, and p(L|L) = 0.12. No-           peatedly decoded-and-committed temporal block. The
+tably, simulations predict that the majority of repumped       streaming constructions here could be turned into a con-
+population returns to |0⟩.                                     ventional (w, c) windowed decoder by forcing a hard com-
+                                                                                                                        8
+
+mit of the first c rounds after each w-round lookahead in-    a lattice with N spatial dimensions, stacking syndrome-
+terval, updating the residual syndrome accordingly, and       extraction rounds yields an (N +1)-dimensional array for
+discarding posterior information that is no longer com-       processing by an (N + 1)-dimensional CNN. Here N = 2:
+patible with the committed region.                            the color-code check locations lie on the triangular lattice
+   We implemented the streaming version of Frontier in        dual to the honeycomb tiling. The core convolutional ar-
+Rust and optimized it for low-latency execution in We-        chitecture follows a ResNet-style bottleneck design, using
+bAssembly (WASM) [34–36]. The Quantinuum’s real-              symmetrically padded three-dimensional convolutions to
+time software stack has support for calling arbitrary         learn local space–time correlations [63, 64]. The readout
+WASM functions from Guppy and thus supports this              averages features over time, selects a spatial readout slice
+implementation, though the development of this imple-         after a shared local multi-layer perceptron (MLP), and
+mentation was done after the experiments. To that end,        averages over the slice. A final MLP maps the pooled
+syndrome data derived from previously acquired Helios-        representation to a logical-flip logit. The logit provides
+1 quantum measurements were hardcoded into Guppy              an unnormalized score that the logical observable of the
+programs and supplied to the decoder one round at a           initial quantum state has flipped.
+time. We measured individual WASM execution times                For streaming inference, we cache intermediate acti-
+for streaming syndrome processing and the final cor-          vations and recompute only the temporal boundary re-
+rection call across all 66,440 records at code distances.     gion affected by each new syndrome round, whose ex-
+These measurements characterize decoder execution on          tent grows with the number of convolutional blocks. A
+a local laptop rather than end-to-end feedback latency;       running sum preserves temporal averaging over the com-
+integration into the real-time control stack introduces ad-   plete available history, with zero padding beyond the cur-
+ditional runtime and communication overheads. Never-          rently available history. New measurements replace this
+theless, the measured latencies demonstrate the potential     padding and can therefore change earlier feature repre-
+for real-time decoding.                                       sentations near the temporal boundary. This supports
+                                                              online predictions with a cost that depends on the num-
+                                                              ber of convolutional blocks.
+               2.   Neural Network Decoders                      Round-token transformer (RTT): The inputs provided
+                                                              to the RTT network are the syndromes extracted at each
+   We train a 3D CNN and a round-token transformer            round. Inside the network, the syndromes are grouped
+(RTT) on the same datasets generated by the Helios-1          into a vector and processed by a MLP encoder (or op-
+emulator, using the same circuits that were run on Helios-    tionally a graph). They are subsequently embedded to-
+1, but with the noise intensity increased by a factor of      gether with a learned start vector, which encodes the
+four to improve error statistics during training. Both pre-   temporal distance of the round from the beginning of
+dict whether the measured logical observable has flipped      the experiment and saturates after the first few rounds.
+and are evaluated on hardware data without fine-tuning.       This feature allows the model to better generalize and to
+They provide complementary ways to combine spatial            be more easily trained on multiple set of experiments
+and temporal syndrome information, with comparable            with different number of rounds. The result of this
+logical performance summarized in Table I. Both neu-          encoding is one token per syndrome extraction round.
+ral decoders are able to operate in real-time on Helios       The tokens are then passed through a stack of causal
+QPUs, with a latency that is much lower than the rele-        transformer blocks: each of them implements multi-head
+vant operations timescale. The CNN and RTT process            causal self-attention, where only the present round token
+the syndromes for each round sequentially, with average       is attended. Moreover, in order to include memory of
+per-round GPU compute times of tround ≈ 0.26, 0.36, 0.52      the past, the keys and values of the tokens are cached in
+ms for the CNN and tround ≈ 0.22, 0.25, 0.35 ms for the       memory and reused. A learned time bias is also added
+RTT at code distances d = 3, 5, 7, respectively, on the       before projecting the tokens and processing them with
+NVIDIA H100 80GB GPU (see Fig. 3). The following              a small feed-forward network, wrapping both processes
+provides a general overview of each decoder while more        with residual connections.
+details on their architecture and training are provided in    After the final transformer block and a layer normaliza-
+the Supplementary Material.                                   tion, a gating layer is applied to the tokens, which are
+   3D CNN: The CNN embeds detector events and                 weighted by a gate which determines how each one is in-
+detector-type labels on a tensor indexed by syndrome-         formative. Each token is then added into a running accu-
+extraction round and two integer lattice coordinates          mulator, so that the network carries a fixed-size memory
+(Fig. 14). This construction applies generally to topologi-   of the whole history regardless of how many rounds have
+cal codes whose check locations form a Euclidean lattice,     elapsed. A summary vector, resulting from a gated av-
+with periodic or open boundary conditions: a recipro-         erage concatenated with the plain average of the tokens,
+cal basis extracts the integer coordinates, with distinct     is created and passed to the output head, a small MLP
+checks within a unit cell assigned separate channels. For     which returns a single logit.
+                                                                                                                                9
+
+
+
+
+ [1] E. Knill, R. Laflamme, and W. H. Zurek, Proceedings             (2019).
+     of the Royal Society of London. Series A: Mathematical,    [29] L. A. Beni, O. Higgott, and N. Shutty, arXiv preprint
+     Physical and Engineering Sciences 454, 365–384 (1998).          arXiv:2503.10988 (2025).
+ [2] D. Aharonov and M. Ben-Or, arXiv preprint quant-           [30] A. Leverrier and R. Urbanke, arXiv preprint
+     ph/9906129 (1999).                                              arXiv:2606.20513 (2026).
+ [3] A. Y. Kitaev, Russian Mathematical Surveys 52, 1191        [31] L. Aghababaie Beni, O. Higgott, and N. Shutty, arXiv
+     (1997).                                                         preprint arXiv:2503.10988 10.48550/arXiv.2503.10988
+ [4] E. Dennis, A. Kitaev, A. Landahl, and J. Preskill, Jour-        (2025).
+     nal of Mathematical Physics 43, 4452–4505 (2002).          [32] C. Gidney, Quantum 5, 497 (2021).
+ [5] A. Kitaev, Annals of Physics 303, 2–30 (2003).             [33] A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit,
+ [6] A. G. Fowler, M. Mariantoni, J. M. Martinis, and A. N.          L. Jones, A. N. Gomez, L. u. Kaiser, and I. Polosukhin,
+     Cleland, Phys. Rev. A 86, 032324 (2012).                        in Advances in Neural Information Processing Systems,
+ [7] Z. He, Q. T. Nguyen, and C. A. Pattison, arXiv preprint         Vol. 30, edited by I. Guyon, U. V. Luxburg, S. Bengio,
+     arXiv:2508.08246 (2025).                                        H. Wallach, R. Fergus, S. Vishwanathan, and R. Garnett
+ [8] A. M. Steane, Physical Review Letters 77, 793 (1996).           (Curran Associates, Inc., 2017).
+ [9] H. Bombin and M. A. Martin-Delgado, Physical Review        [34] S. A. Moses, C. H. Baldwin, M. S. Allman, R. Ancona,
+     Letters 97, 10.1103/physrevlett.97.180501 (2006).               L. Ascarrunz, C. Barnes, J. Bartolotta, B. Bjork, P. Blan-
+[10] H. G. Katzgraber, H. Bombin, and M. A. Martin-                  chard, M. Bohn, et al., Physical Review X 13, 041052
+     Delgado, Physical Review Letters 103, 10.1103/phys-             (2023).
+     revlett.103.090501 (2009).                                 [35] C. Ryan-Anderson, N. Brown, M. Allman, B. Arkin,
+[11] A. J. Landahl, J. T. Anderson, and P. R. Rice, arXiv            G. Asa-Attuah, C. Baldwin, J. Berg, J. Bohnet, S. Brax-
+     preprint arXiv:1108.5738 (2011).                                ton, N. Burdick, et al., arXiv preprint arXiv:2208.01863
+[12] H. Bombin, R. S. Andrist, M. Ohzeki, H. G. Katz-                (2022).
+     graber, and M. A. Martin-Delgado, Physical Review X        [36] N. C. Brown, C. Ryan-Anderson, J. P. Campora, D. Luc-
+     2, 10.1103/physrevx.2.021004 (2012).                            chetti, A. Chernoguzov, D. Hayes, M. S. Allman,
+[13] H. Bombı́n, New Journal of Physics 17, 083002 (2015).           B. Evans, and J. Walker, in Quantum 2.0 (Optica Pub-
+[14] A. Kubica and M. E. Beverland, Physical Review A 91,            lishing Group, 2022) pp. QM4A–7.
+     032330 (2015).                                             [37] J. Olle, C. Chamberland, M. Li, and I. Baratta, arXiv
+[15] N. Lacroix, A. Bourassa, F. J. H. Heras, L. M. Zhang,           preprint arXiv:2607.10058 (2026).
+     J. Bausch, A. W. Senior, T. Edlich, N. Shutty, V. Sivak,   [38] Google Quantum AI, Nature 595, 383 (2021).
+     A. Bengtsson, et al., Nature 645, 614–619 (2025).          [39] K. Mayer, C. Ryan-Anderson, N. Brown, E. Durso-
+[16] A. Ransford, M. Allman, J. Arkinstall, J. Campora III,          Sabina, C. H. Baldwin, D. Hayes, J. M. Dreiling, C. Foltz,
+     S. F. Cooper, R. D. Delaney, J. M. Dreiling, B. Estey,          J. P. Gaebler, T. M. Gatterman, et al., arXiv preprint
+     C. Figgatt, A. Hall, et al., Nature 655, 81 (2026).             arXiv:2404.08616 (2024).
+[17] K. C. Miao, M. McEwen, J. Atalaya, and et al., Nature      [40] N. Berthusen, A. Lavasani, A. Benhemou, M. S. Allman,
+     Physics 19, 1780 (2023).                                        J. Dreiling, B. Estey, C. Foltz, T. Jacobs, M. Mills, et al.,
+[18] N. C. Brown, A. Cross, and K. R. Brown, in 2020 IEEE            arXiv preprint arXiv:2609.03194 (2026).
+     International Conference on Quantum Computing and          [41] S. Bravyi and A. Kitaev, Physical Review A—Atomic,
+     Engineering (QCE) (2020) pp. 286–294.                           Molecular, and Optical Physics 71, 022316 (2005).
+[19] Members of the HRL Quantum Team and Collaborators,         [42] A. M. Souza, J. Zhang, C. A. Ryan, and R. Laflamme,
+     Nature 655, 1154 (2026).                                        Nature communications 2, 169 (2011).
+[20] M. Shreeram, P. Scholl, M. J. Malia, D. Bluvstein, G. W.   [43] N. C. Brown, J. P. Campora III, C. Granade, B. Heim,
+     Biedermann, S. Pandey, I. H. Deutsch, and Y.-Y. Jau,            S. Wernli, C. Ryan-Anderson, D. Lucchetti, A. Paet-
+     PRX Quantum 5, 040343 (2024).                                   znick, M. Roetteler, K. Svore, et al., arXiv preprint
+[21] A. G. Fowler, Phys. Rev. A 88, 042308 (2013).                   arXiv:2310.12106 (2023).
+[22] N. C. Brown and K. R. Brown, Phys. Rev. A 100, 032325      [44] P. Sales Rodriguez, J. M. Robinson, P. N. Jepsen, Z. He,
+     (2019).                                                         C. Duckering, C. Zhao, K.-H. Wu, J. Campo, K. Bagnall,
+[23] M. Suchara, A. W. Cross, and J. M. Gambetta, in 2015            M. Kwon, et al., Nature 645, 620 (2025).
+     IEEE International Symposium on Information Theory         [45] C. Chamberland and A. W. Cross, Quantum 3, 143
+     (ISIT) (IEEE, 2015) pp. 1119–1123.                              (2019).
+[24] M. McEwen, D. Bacon, and C. Gidney, Quantum 7, 1172        [46] C. Chamberland and K. Noh, npj Quantum Information
+     (2023).                                                         6, 91 (2020).
+[25] S. Yoshida, C. Gidney, M. McEwen, and A. Zalcman,          [47] C. Gidney, N. Shutty, and C. Jones, arXiv preprint
+     arXiv preprint arXiv:2510.00370 (2025).                         arXiv:2409.17595 (2024).
+[26] D. Hayes, D. Stack, B. Bjork, A. C. Potter, C. H. Bald-    [48] B. Hetényi, B. J. Brown, and D. J. Williamson, Physical
+     win, and R. P. Stutz, Phys. Rev. Lett. 124, 170501              Review Letters 137, 10.1103/f7fz-6zsy (2026).
+     (2020).                                                    [49] E. Rosenfeld, C. Gidney, G. Roberts, A. Morvan,
+[27] C. Gidney and C. Jones, arXiv preprint arXiv:2312.08813         N. Lacroix, D. Kafri, J. Marshall, M. Li, V. Sivak,
+     (2023).                                                         D. Abanin, et al., arXiv preprint arXiv:2512.13908
+[28] P. Baireuther, M. D. Caio, B. Criger, C. W. Beenakker,          (2025).
+     and T. E. O’Brien, New Journal of Physics 21, 013003       [50] L. Daguerre and I. H. Kim, Physical Review Research 7,
+                                                                   10
+
+     023080 (2025).
+[51] L. Daguerre, R. Blume-Kohout, N. C. Brown, D. Hayes,
+     and I. H. Kim, Physical Review X 15, 041008 (2025).
+[52] C. Bultink, T. O’Brien, R. Vollmer, N. Muthusubrama-
+     nian, M. Beekman, M. Rol, X. Fu, B. Tarasinski, V. Os-
+     troukh, B. Varbanov, et al., Science advances 6, eaay3050
+     (2020).
+[53] C. N. Mude and S. Tannu, in Proceedings of the 58th
+     IEEE/ACM International Symposium on Microarchitec-
+     ture (2025) pp. 579–594.
+[54] S. Nishio, T. Uno, F. Kobayashi, T. Satoh, and D. E.
+     Browne, arXiv preprint arXiv:2607.29603 (2026).
+[55] Atom Computing and Collaborators, arXiv preprint
+     arXiv:2606.04079 (2026).
+[56] X. Xiao, D. Hangleiter, D. Bluvstein, M. D. Lukin, and
+     M. J. Gullans, PRX Quantum 7, 033055 (2026).
+[57] H. Zheng, C.-T. Chu, S. Chen, A. G. Manes, S.-u. Lee,
+     S. Zhou, and L. Jiang, arXiv preprint arXiv:2601.22286
+     (2026).
+[58] R. Blume-Kohout and K. Young, arXiv preprint
+     arXiv:2504.14643 (2025).
+[59] F. A. An, A. Ransford, A. Schaffer, L. R. Sletten, J. Gae-
+     bler, J. Hostetter, and G. Vittorini, Phys. Rev. Lett. 129,
+     130501 (2022).
+[60] Z. Zhang, K. J. Arnold, S. R. Chanu, R. Kaewuam, M. S.
+     Safronova, and M. D. Barrett, Phys. Rev. A 101, 062515
+     (2020).
+[61] L. Skoric, D. E. Browne, K. M. Barnes, N. I. Gillespie,
+     and E. T. Campbell, Nature Communications 14, 7040
+     (2023).
+[62] S. Huang and S. Puri, Phys. Rev. A 110, 012453 (2024).
+[63] K. He, X. Zhang, S. Ren, and J. Sun, in Proceedings of
+     the IEEE Conference on Computer Vision and Pattern
+     Recognition (2016) pp. 770–778.
+[64] K. Hara, H. Kataoka, and Y. Satoh, in Proceedings of
+     the IEEE Conference on Computer Vision and Pattern
+     Recognition (2018) pp. 6546–6555.
+[65] Y.-H. Chen and C. H. Baldwin, Phys. Rev. Res. 7, 043065
+     (2025).
+[66] C. Chamberland, L. Goncalves, P. Sivarajah, E. Peter-
+     son, and S. Grimberg, Quantum Science and Technology
+     8, 045011 (2023).
+[67] S. Gicev, L. C. L. Hollenberg, and M. Usman, Quantum
+     Science and Technology 11, 025048 (2026).
+[68] A. Gu, J. P. Bonilla Ataides, M. D. Lukin, and S. F.
+     Yelin, arXiv preprint arXiv:2604.08358 (2026).
+[69] Y. Choukroun and L. Wolf, in Proceedings of the AAAI
+     Conference on Artificial Intelligence, Vol. 38 (2024) pp.
+     64–72.
+[70] H. Wang, P. Liu, K. Shao, D. Li, J. Gu, D. Z. Pan,
+     Y. Ding, and S. Han, arXiv preprint arXiv:2311.16082
+     (2023).
+[71] J. Bausch, A. W. Senior, F. J. H. Heras, T. Edlich,
+     A. Davies, M. Newman, C. Jones, K. Satzinger, M. Y.
+     Niu, S. Blackwell, et al., Nature 635, 834 (2024).
+[72] A. W. Senior, T. Edlich, F. J. H. Heras, L. M. Zhang,
+     O. Higgott, J. S. Spencer, T. Applebaum, S. Black-
+     well, J. Ledford, A. Žemgulytė, et al., arXiv preprint
+     arXiv:2512.07737 (2025).
+                                                                                                                          11
+
+                                         Supplementary Material
+
+                                                    A.     Leakage repump
+
+                                               1.      Concept of operations
+
+
+
+
+               Ring storage                   Cache                      Quantum logic                Leg storage
+
+
+
+
+                                                    Unsorted    Sorted        Gated
+                                                       1762 nm (repump)            369 nm (cooling)
+
+
+
+
+FIG. 6. Diagram of the Helios ion trap showing how the leakage repump scheme is implemented in a circuit. Qubits are colored
+by their status: unsorted (ring), sorted (cache), or gated (leg storage). Gray arrows denote 1762 nm leakage-repump light and
+pink arrows the counter-propagating 369 nm ground-state cooling light, both addressing the two qubits in each zone center
+in the quantum logic region. Shaded blue regions mark the eight gate zones in the quantum logic region. The black arrow
+indicates transporting a qubit from the ring into an empty well in the cache. Not shown in this diagram are the 614 nm and
+650 nm sheet beams that illuminate the entire trap.
+
+   The concept of operations for Helios was first described in Ref. [16]. Since then, we have upgraded Helios with
+mid-circuit leakage repump, which users can enable in their Guppy programs. We implement this feature without
+increasing circuit runtime by parallelizing leakage repump with the two most time-consuming operations on Helios:
+ground-state cooling and ion transport. Ground-state cooling and leakage repump light are applied simultaneously
+to a batch of qubits immediately before the batch is gated in the quantum logic region. One cycle of leakage repump
+takes ∼340 µs, so the three-cycle operating point (see Methods) fits within the ground-state cooling time, which is
+roughly twice as long. Cooling and repump run while qubits are sorted from the ring for the next batch. In this way,
+cooling, repump, and transport can all proceed in parallel.
+   Figure 6 illustrates this parallelization partway through an example circuit: one qubit is transported out of the ring
+into the cache while the qubits already in the quantum logic region are simultaneously cooled and repumped, and a
+previously gated batch is moved to the leg storage. Once cooling finishes, the repumped qubits are gated and flushed
+to the leg storage, and the batch staged in the cache shifts in to take their place.
+
+
+                                                      2.       Benchmarking
+
+   We quantify errors induced by the leakage repump operation on the computational subspace by performing two-
+qubit randomized benchmarking (2QRB) without and with leakage repump as shown in Fig. 7(a) and (b), respectively.
+Circuits of lengths l ∈ {10, 100, 200, 400} were run with 1,000 shots total per length. Applying the ternary measure-
+ment operation [16] at the end of each circuit enables the separation of leakage and computational errors, following the
+methods of [65]. From the leakage population versus sequence length, we extract the leakage rate per Clifford τ . The
+remaining population is fit to the decay model p(l) = Arl + 1/4 where A is the state preparation and measurement
+(SPAM) parameter, r = 1 − λ − τ is the depolarizing parameter, and λ is the computational error. Using the fact that
+there are 1.5 two-qubit gates per Clifford on average [16], the average infidelity per two-qubit gate (including leakage)
+is then computed as ϵavg,2Q = λ/2 + τ2Q , where τ2Q = 2τ /3. As shown in Fig. 7, we find that without leakage repump
+ϵavg,2Q = 9.1(2) × 10−4 and τ2Q = 2.3(1) × 10−4 , where leakage errors arise due to spontaneous emission and memory
+errors [16]. With leakage repump, we find ϵavg,2Q |w/LR = 8.4(2) × 10−4 and statistically insignificant leakage errors.
+                                                                                                                                            12
+
+ a)                       Without Leakage Repump                 b)                            With Leakage Repump
+                 10                                                              10
+                  8                                                               8
+                  6                                                               6
+                  4                                                               4                                                Comp.
+ Error (×10 4)
+
+
+
+
+                                                                 Error (×10 4)
+                  2                                                               2                                                Leak.
+                  0                                                               0                                                Total
+                      (0, 1)     (2, 3)     (4, 5)     (6, 7)                         (0, 1)       (2, 3)     (4, 5)     (6, 7)    Avg. comp.
+                 10                                                              10                                                Avg. leak.
+                  8                                                               8                                                Avg. total
+                  6                                                               6
+                  4                                                               4
+                  2                                                               2
+                  0                                                               0
+                      (8, 9)    (10, 11)   (12, 13)   (14, 15)                        (8, 9)      (10, 11)   (12, 13)   (14, 15)
+                                   Qubit index                                                       Qubit index
+
+FIG. 7. Two-qubit randomized benchmarking (a) without and (b) with leakage repump. The two-qubit average fidelity is
+decomposed into leakage and computational errors for 8 qubit pairs in the eight gate zones, with qubit 0-7 in the top and 8-15
+in the bottom zones, respectively, ordered from left to right.
+
+
+   The leakage repump operation therefore leads to a net improvement of the two-qubit gate infidelity by 7(2) × 10−5 ,
+which excludes application of methods such as interleaved randomized benchmarking (e.g., as done in Ref. [26]) to
+isolate the error induced by the leakage repump operation. Instead, we introduce a physical argument to isolate this
+error, denoted ϵq , from the overall change in fidelity. Consider a leakage event ocurring between Cliffords during a
+2QRB experiment. The immediate repump converts this event into a Pauli error, which is twirled by the subsequent
+Cliffords into an effective depolarizing channel. The non-leaked qubit in the pair will also be depolarized by virtue of
+the random Cliffords. Consequently, the repumped leakage event is equivalent to a Pauli error, contributing decay to
+the survival probability at a rate 3τ /4. Since this is a computational error, it is equivalent to an effective depolarizing
+parameter via the replacement λ → λ + 4τ /5. Subtracting infidelities with and without leakage repump, we find
+ϵavg,2Q − ϵavg,2Q |w/LR = (2/5)τ2Q − ϵq , from which we estimate an improvement of the infidelity due to leakage
+conversion of 9(1) × 10−5 countered by error induced on the computational subspace of ϵq = 2(2) × 10−5 , which serves
+as an upper bound.
+   Previous work identified polarization impurity, beam misalignment, and off-resonant transitions as sources of qubit
+error during leakage repump [26]. With pulse shaping to suppress off-resonant transitions, we expect these errors to
+be suppressed below 10−7 per cycle. The remaining error is expected to be dominated by phase and intensity noise
+on the 1762 nm light. Phase noise can off-resonantly drive qubit population to 2 D5/2 , causing leakage, while intensity
+noise causes fluctuating AC Stark shifts.
+
+
+                                      B.   Bell Flag and Superdense Syndrome Extraction Circuits
+
+  The Bell-flag syndrome extraction circuit [28] shown in Fig. 8(a) is used for state preparation. The circuit shown in
+Fig. 8(a) is for measuring Z stabilizers. The circuit for measuring X stabilizers is obtained by adding Hadamard gates
+on data qubit wires at the beginning and end of this circuit. For four qubit faces, we simply drop the missing wires
+and their associated gates from the circuit. We use this circuit for state-preparation, since only half the stabilizers
+need to be measured at that stage, and using the Bell-flag circuit results in a shallower state preparation circuit. The
+syndrome qubit measurement outcomes define the Pauli frame of the code state, and the flag qubit measurement
+outcomes are fed to to the decoder when decoding the entire circuit.
+  Fig. 8(b) shows the superdense syndrome extraction circuit [27] and the mapping between circuit wires and qubits
+on each face. The SWAP-superdense circuit shown in Fig. 1(b) is obtained from Fig. 8(b) by using the circuit identity
+CNOT1,2 CNOT2,1 = SWAP CNOT1,2 on the two pairs of middle CNOTs connected to the two syndrome qubits.
+
+
+                        C.     Syndrome Density Per Round, Before and After Phase Tracking Improvement
+
+  Fig.9a and Fig.9b shows the average syndrome density per round for all shots and shots that were taken after
+resolving an edge case in the software tracking of a qubit’s phase accumulated during transport. As is clear, the
+software change made the anomalous elevated syndromes vanish.
+                                                                                                                      13
+
+
+
+
+FIG. 8. Bell-flag and superdense syndrome extraction circuits a) Bell-flag syndrome extraction circuit. The top
+measurement corresponds to the product of Z on data qubit wires, and the bottom measurement is a flag measurement. b)
+Superdense syndrome extraction circuit. The bottom figures show the mapping between wires in the circuits and the data
+qubits on each face, for each circuit.
+
+
+
+
+FIG. 9. Average Syndrome density per round a) including all the shots, b) including only the shots taken after phase
+tracking improvements
+
+
+                                  D.    Correlations between different syndromes
+
+   Fig. 10 shows the Pearson correlation coefficient between syndromes in d = 3, 5, 7 memory circuits. Larger circuits
+have more syndromes, hence the horizontal and vertical ranges grow with distance. However, for all distances, the non-
+trivial correlations group into neighboring blocks, which correspond to neighboring rounds of syndrome extraction.
+Fig. 4(b) is the same as Fig. 10(c), but with hard cut-offs to enhance the contrast of non-trivial correlations.
+
+
+                                           E.   Logical 2QRB Decay form
+
+  Let Pm denote the probability of failure for a length m 2QRB circuit and let ε denote the failure probability of a two-
+qubit gate. Furthermore, assume a two-qubit gate failure will flip first, second or both bits of the final measurement
+with equal probabilities. By conditioning on the first two-qubit gate failure in a length m 2QRB experiment, we arrive
+at the following recursive relation:
+
+                                                                          Pm−1
+                                        1 − Pm = (1 − ε)(1 − Pm−1 ) + ε        ,                                    (E1)
+                                                                           3
+
+which can be solved to arrive at the Pm = (P0 − 43 )(1 − 43 ε)m + 43 decay form.
+                                                                                                                      14
+
+
+
+
+FIG. 10. Pearson Correlation Coefficient The correlation between all detectors in the memory experiment for a) d = 3, b)
+d = 5 and c) d = 7
+
+
+                                           F.   Neural-Network Decoders
+
+   We train two complementary neural-network decoder models on emulator data. The first is a three-dimensional
+convolutional neural network (3D CNN). Earlier work used fully convolutional 3D networks as local pre-decoders
+for surface-code circuit noise [66] and demonstrated fully convolutional decoders that generalize to large space–time
+volumes [67]. More recently, a CNN attained near-optimal accuracy on surface and quantum-LDPC codes while
+retaining accelerator-friendly throughput [68]. This progression motivates the CNN as a strong, spatially structured
+decoder for our color code memory experiments. Our contributions are a general syndrome embedding method and a
+streaming implementation of the 3D CNN. The embedding maps check locations on Euclidean lattices to arrays using
+a reciprocal lattice basis, with separate channels for distinct checks within each unit cell and learned embeddings of
+detector outcomes and types. This construction preserves local spatial structure and extends naturally to higher-
+dimensional lattices. For streaming inference, we cache intermediate activations, update only the temporal boundary
+region affected by each new syndrome round, and maintain a running sum for temporal averaging. This allows online
+predictions incorporating the complete available syndrome history without recomputing the full space-time volume
+at each round.
+   The second model is a streaming round-token transformer. Transformer-based QEC decoders predate our model:
+Ref. [69] adapted a parity-check-aware error-correction-code transformer to stabilizer codes, and Ref. [70] used global
+self-attention over a position-encoded space–time syndrome and transferred models between surface-code distances.
+The recurrent syndrome transformer AlphaQubit subsequently established state-of-the-art decoding accuracy on ex-
+perimental Sycamore surface-code data and on realistic simulations through distance 11 [71]; its successor AlphaQubit
+2 extended high-accuracy neural decoding to substantially larger surface and color codes and demonstrated real-time
+variants on commercial accelerators [72]. However, in contrast to previous approaches, here we aggregate information
+spatially with an MLP and attend temporally with a transformer, instead of deploying the transformer to attend over
+spatial information and implement recurrence over time by construction. Moreover, this architecture, can inherently
+learn spatial correlations and features rather than relying on translational invariance, which might not be present due
+to transport details, crosstalk and gate errors which could vary across the ion trap.
+We also highlight that, in contrast to the results in [71, 72], both our ML models transfer from simulation training to
+hardware evaluation zero-shot, without hardware fine-tuning at all.
+   Both models were trained on data generated by the Helios-1 emulator to reproduce the noise of the Helios-1 QPU
+up-scaled by a factor of four for more efficient sampling of rare errors. For each distance and logical basis, the
+training pool contained up to 4.18 × 108 shots (the actual number of shots used depended on the specific model
+and data availability at the time of training, as specified in Tables IV and V). A curriculum increased the number
+of syndrome-extraction rounds through r = 2, 4, . . . , 18, allocating 2 × 106 shots to each stage, before continuing at
+r = 20. Both decoders were evaluated on the same unscaled multi-patch emulator data and hardware data, pooling
+both initial-state signs within each basis. The emulator test sets contained 121,200, 1,236,400, and 1,280,000 shots
+per basis at d = 3, 5, 7, respectively; the hardware test sets contained 15,840, 21,600, and 29,000 shots in total across
+the three bases. Table II reports the CNN and RTT emulator results for each basis and distance, combined LERs, and
+suppression factors. For each code distance, each architecture uses three basis-specific models, decoding the logical
+Pauli X, Y , and Z eigenstates {|±⟩ , |i±⟩ , |0⟩ , |1⟩}, respectively. The round-token transformer also used pre-trained
+models on basis X and Z to fine-tune for the decoding of the logical Pauli Y basis states.
+   Figure 11 compares the distance scaling of the hardware and emulator results reported in Tables I and II. We estimate
+                                                                                                                                          15
+
+
+
+                                      a Hardware                                        b Emulator
+
+                               10−3                                       Tesseract                                           Tesseract
+Logical error rate per cycle
+
+
+
+
+                                                                          Frontier                                            Frontier
+                                                                          CNN                                                 CNN
+                                                                          RTT                                                 RTT
+                               10−4
+
+
+
+                               10−5
+
+
+
+                                        3                5                       7          3                     5                 7
+                                                   Code distance d                                          Code distance d
+
+FIG. 11. Decoder logical error rates on hardware and emulator data. (a) Hardware results for Tesseract, Frontier,
+CNN, and RTT, computed as (nF /n)/(r + 1/2), where nF is the number of logical failures, n is the total number of shots,
+and r = 20 is the number of syndrome-extraction rounds. (b) Multi-patch emulator results for the same four decoders from
+Table II. Emulator rates use the same normalization (nF /n)/20.5 as the hardware results. Error bars are one-sigma Wilson
+intervals (z = 1, nominal coverage 68.27%), normalized by the same factor of 20.5. Points are offset horizontally for visibility;
+dotted lines guide the eye.
+
+
+finite-shot uncertainty in the suppression factors using a Wilson-weighted log-linear fit, log(LER(d)) = a + bd, with
+LER = (nF /n)/20.5. Failure and shot counts are pooled before computing LERs and one-sigma Wilson intervals. The
+absolute fit uncertainty at each distance is log(LERupper )−log(LER), using the upper one-sigma Wilson endpoint. The
+fitted suppression factor is Λ = exp(−2b), with one-sigma bounds exp[−2(b ± σb )] from the absolute slope covariance.
+Adjacent-distance ratios and their intervals use the same fit restricted to the corresponding two distances. These
+intervals condition on the trained models and independent shots and do not quantify emulator mismatch or variation
+between training runs.
+   Figure 12 compares the per-round latency distributions and their means for the CNN and RTT decoders at code
+distances d = 3, 5, 7. Both models have mean per-round latencies well below 1 ms at the distances considered,
+with the RTT a factor ≈ 1.5 faster than the CNN architecture at each distance. Measurements use an NVIDIA
+H100 80GB GPU with torch compilation, optimization of the generated cache, and a CUDA graph implementation.
+Decoder-specific optimizations could further reduce the latency.
+3D CNN Figure 13 summarizes the architecture of the CNN decoder. The input to the CNN is the available detector
+history arranged using a general lattice-coordinate construction. Consider a topological code whose check locations lie
+on an N -dimensional Euclidean lattice. Choose primitive translation vectors a1 , . . . , aN and write each check position
+                 PN
+as r = r0 + i=1 ni ai + ρα , where ni ∈ Z and ρα specifies a check within the unit cell. The dual (reciprocal) basis
+b1 , . . . , bN gives the array coordinates through
+
+                                                   bi · aj = δij ,   ni = bi · (r − r0 − ρα ),   i, j = 1, . . . , N.                (F1)
+
+After shifting the indices to be nonnegative, the finite patch fits in an N -dimensional rectangular array, with unused
+entries padded and distinct checks within each unit cell assigned separate channel slots. Local check neighbourhoods
+occupy bounded coordinate offsets, allowing finite convolutional kernels to capture spatial correlations. Stacking
+syndrome-extraction rounds supplies an additional axis, so the construction extends to an (N + 1)-dimensional CNN
+acting on N spatial coordinates and time. Including batch dimension B and learned feature channel dimension C,
+the tensor has shape (B, C, T, L1 , . . . , LN ), where Li is the array extent along spatial axis i and T is the temporal
+dimension.
+   For the honeycomb color code studied here, N = 2 and stabilizer faces correspond to vertices of the triangular
+dual lattice, whose primitive translations provide a1 , a2 (Fig. 14). This geometric dual lattice specifies the check
+connectivity; the reciprocal basis above extracts coordinates in its translation lattice. X- and Z-type checks on the
+same face share spatial indices and occupy separate channel slots. At each occupied slot, the binary detector outcome
+is combined with an integer label identifying the detector type, so that the learned embedding distinguishes an X-type
+                                                                                                                              16
+
+
+TABLE II. Per-cycle logical error rates (LER) for the CNN, RTT, Frontier, and Tesseract decoders on multi-patch emulator
+data. The evaluation pools both initial-state signs, with 121,200, 1,236,400, and 1,280,000 shots per basis at d = 3, 5, 7,
+respectively. Per-cycle LERs use r + 1/2 = 20.5 for r = 20 syndrome-extraction rounds, with combined results pooled across
+the three bases. The corresponding error suppression rate Λ is computed as Λd = LER(d − 2)/LER(d). LER uncertainties are
+one-sigma Wilson intervals (z = 1, nominal coverage 68.27%), transformed from circuit failure probability to per-cycle LER. The
+overall fitted suppression factors are Λ = 8.7+0.2                  +0.2                  +0.2                           +0.3
+                                              −0.2 for CNN, Λ = 9.3−0.2 for RTT, Λ = 9.9−0.2 for Frontier, and Λ = 12.1−0.3 for
+Tesseract. Suppression-factor uncertainties are one-sigma log-fit intervals as described above; adjacent-distance ratio intervals
+use two-distance log fits.
+                                                             LER
+                       d                                                                            Λd−2→d
+                                 X                Y                   Z            Combined
+                                                                CNN
+                                       −4                −4                 −4                 −4
+                       3   4.2+0.1
+                              −0.1 ×10       6.6+0.2
+                                                −0.2 ×10        3.8+0.1
+                                                                   −0.1 ×10      4.84+0.08
+                                                                                     −0.08 ×10         –
+                                       −5                −5                 −5                 −5
+                       5   4.5+0.1
+                              −0.1 ×10       8.9+0.2
+                                                −0.2 ×10        3.6+0.1
+                                                                   −0.1 ×10      5.68+0.09
+                                                                                     −0.09 ×10      8.5+0.2
+                                                                                                       −0.2
+                                       −6
+                       7      +0.4
+                           4.5−0.4 ×10      1.05−0.06 ×10−5
+                                                +0.07              +0.4
+                                                                3.6−0.4 ×10 −6       +0.3
+                                                                                  6.2−0.3 ×10 −6
+                                                                                                    9.2+0.5
+                                                                                                       −0.4
+
+                                                                RTT
+                                       −4               −4                  −4                 −4
+                       3   4.2+0.1
+                              −0.1 ×10      6.5+0.2
+                                               −0.2 ×10         3.7+0.1
+                                                                   −0.1 ×10      4.81+0.08
+                                                                                     −0.08 ×10         –
+                       5   4.7−0.1 ×10−5
+                              +0.1
+                                            7.2−0.2 ×10−5
+                                               +0.2
+                                                                3.5−0.1 ×10−5
+                                                                   +0.1
+                                                                                 5.14−0.08 ×10−5
+                                                                                     +0.08
+                                                                                                    9.4+0.2
+                                                                                                       −0.2
+                                       −6               −6                  −6                −6
+                       7   4.3+0.4
+                              −0.4 ×10      9.0+0.6
+                                               −0.6 ×10         3.6+0.4
+                                                                   −0.4 ×10       5.6+0.3
+                                                                                     −0.3 ×10       9.1+0.5
+                                                                                                       −0.4
+
+                                                              Frontier
+                                       −4               −4                  −4                 −4
+                       3   4.2+0.1
+                              −0.1 ×10      6.3+0.2
+                                               −0.2 ×10         3.5+0.1
+                                                                   −0.1 ×10      4.65+0.08
+                                                                                     −0.08 ×10          –
+                       5   4.2−0.1 ×10−5
+                              +0.1
+                                            6.4−0.2 ×10−5
+                                               +0.2
+                                                                2.9−0.1 ×10−5
+                                                                   +0.1
+                                                                                 4.52−0.08 ×10−5
+                                                                                     +0.08
+                                                                                                    10.3+0.2
+                                                                                                         −0.2
+                                       −6               −6                  −6                −6
+                       7   4.2+0.4
+                              −0.4 ×10      7.9+0.6
+                                               −0.5 ×10         3.5+0.4
+                                                                   −0.3 ×10       5.2+0.3
+                                                                                     −0.3 ×10        8.7+0.5
+                                                                                                        −0.4
+
+                                                              Tesseract
+                                       −4               −4                  −4                 −4
+                       3   4.3+0.1
+                              −0.1 ×10      6.5+0.2
+                                               −0.2 ×10         3.4+0.1
+                                                                   −0.1 ×10      4.75+0.08
+                                                                                     −0.08 ×10         –
+                                       −5               −5                  −5                 −5
+                       5   3.8+0.1
+                              −0.1 ×10      5.8+0.2
+                                               −0.1 ×10         2.8+0.1
+                                                                   −0.1 ×10      4.12+0.07
+                                                                                     −0.07 ×10      11.5+0.3
+                                                                                                        −0.3
+                       7   2.0−0.3 ×10−6
+                              +0.3
+                                            3.9−0.4 ×10−6
+                                               +0.4
+                                                                1.7−0.2 ×10−6
+                                                                   +0.3              +0.2
+                                                                                  2.6−0.2 ×10 −6
+                                                                                                     16+1
+                                                                                                        −1
+
+
+
+
+event from a Z-type event as well as an event from a non-event. The slot embeddings are concatenated along the
+channel dimension. Projective-initialization flags, when present, are embedded independently, projected to the same
+channel width, and prepended as an additional time slice. The resulting tensor has shape (B, C, T, H, W ), where B
+is the batch size, C is the learned feature width, and (T, H, W ) describes the space–time syndrome volume.
+   Final detector events compare the stabilizer parity inferred from the final data-qubit measurements with the corre-
+sponding outcome from the last syndrome-extraction round, firing when these disagree. These events are appended
+as an additional time slice after the last syndrome-extraction round, at the same spatial coordinates and in the same
+channel slots as the corresponding stabilizer checks. Only checks compatible with the physical readout basis con-
+tribute final detectors; the other slots contain zero detector values and retain their static detector-type labels. The
+final slice uses the same learned embedding and residual convolutional blocks as the syndrome history, allowing its
+events to combine with preceding rounds, and is included in the temporal average used for readout. Thus, for r
+syndrome-extraction rounds, the complete input has T = r + 1 time slices, or T = r + 2 when projective-initialization
+flags are prepended.
+   The intermediate numerical values computed by the CNN (the activations), form arrays of learned features indexed
+by lattice position and syndrome round. Each convolutional layer combines nearby values to capture progressively
+larger space–time patterns. Activations whose inputs are unaffected by a new syndrome round can therefore be stored
+and reused.
+   The backbone consists of L residual bottleneck blocks. In each block, batch normalization and a SiLU activation
+precede a 1 × 1 × 1 convolution that reduces the channel width by a factor of four. A same-padded 3 × 3 × 3
+convolution then mixes information between neighboring detector sites and adjacent rounds, after which a second
+1 × 1 × 1 convolution restores the original channel√width. The result is added to the block input through a residual
+connection, with the residual branch scaled by 1/ 2L to keep activation magnitudes stable as the network becomes
+deeper. Because every central convolution has unit stride and symmetric padding, the lattice dimensions are preserved
+throughout the network. Each block expands the receptive field by one site in every spatial and temporal direction,
+so successive blocks combine elementary local fault signatures into progressively longer space–time correlations while
+remaining fully parallel over the available volume. In streaming inference, part of this volume is recomputed after each
+new round, with symmetric padding at the current temporal boundary. Figure 15 illustrates the resulting receptive
+                                                                                                                                                                             17
+
+
+
+                                              (a) Round-latency distributions                                         (b) Mean round latency by code distance
+  Probability density (1/ms)
+
+
+                                                        CNN, d = 3         RTT, d = 3                         0.5             CNN mean ±1σ
+                               300                      CNN, d = 5         RTT, d = 5                                         RTT mean ±1σ
+
+
+
+
+                                                                                               Latency (ms)
+                                                        CNN, d = 7         RTT, d = 7
+                                                                                                              0.4
+                               200
+
+
+                               100                                                                            0.3
+
+
+                                 0
+                                                  0.3          0.4              0.5                                  3                     5                             7
+                                                        Latency (ms)                                                                  Code distance
+
+
+FIG. 12. Per-round decoding latency for the CNN and RTT decoders. (a) Latency probability densities at code distances
+d = 3, 5, 7, with cool colors for CNN and warm colors for RTT. (b) Mean latency versus code distance; shaded bands indicate
+one standard deviation of the latency samples around each mean. Lines, markers, and shaded bands use each model’s middle
+shade from (a). Measurements use isolated GPU compute times with compilation and CUDA graphs, pooled over shots and
+steps.
+
+
+(a)
+
+                                              Event /        Residual                                     Spatial                           Readout
+                                                                               Temporal                   feature               Shared       slice +            Output
+                                               type          3D CNN
+                                                                                 mean                      gather             local MLP      mean                MLP
+                                             embedding        blocks
+                                                                                                          + mask
+     Detector                                Concatenate      L blocks        (B,C,H,W)                                     Shared across                     Logical-flip
+    history +                                 slots along   (B,C,T,H,W)                                                         sites                            logit
+  detector types                               channels
+(b)
+                                                                        3D convolutional residual bottleneck block
+
+
+                                     Batch                           Batch                                          Batch                         Branch
+                                                   1×1×1                              3×3×3                                        1×1×1
+                                     Norm                            Norm                                           Norm                           scale
+                                                   Conv3D                             Conv3D                                       Conv3D
+                                     SiLU                            SiLU                                           SiLU                          1 / √(2L)
+
+                                                   C→C/4                                                                          C/4→C
+
+
+
+FIG. 13. Architecture of the CNN decoder. (a) The available detector history and detector-type labels are embedded and
+processed by residual 3D convolutional blocks. The readout averages features over time, selects a spatial readout slice after a
+shared local MLP, and averages over the slice. A final MLP maps the pooled representation to a logical-flip logit. Projective-
+initialization flags, when present, are embedded and prepended as an additional time slice. (b) A pre-activation residual
+bottleneck block, with channel reduction, local space–time convolution, channel expansion, and residual-branch scaling. Here
+C is the backbone channel width and L is the number of residual blocks.
+
+
+fields and the temporal boundary regions that must be updated as each new syndrome round becomes available.
+   The readout reduces the feature tensor by averaging over one dimension, selecting a readout slice, and averaging
+over that slice. First, averaging along the time axis reduces the tensor from (B, C, T, H, W ) to (B, C, H, W ). A fixed
+spatial index map then gathers local groups of feature vectors, which are concatenated and processed by a shared two-
+layer MLP; masking accommodates incomplete groups at patch boundaries. A second fixed index selection extracts
+the readout slice from these transformed representations. Averaging over the sites in this slice yields a vector of
+fixed feature dimension, independent of the number of selected sites. A final two-layer MLP maps this vector to a
+                                                                                                                                                18
+
+                                                                                                 0       1       2       3       4       5      a2
+                                                                                       a1
+                                                          a2 (0,5)                          0    0       0       0       0      (0,4)   (0,5)
+                                                       (0,4)
+                                                          a1 (1,4)                          1    0       0      (1,2)   (1,3)   (1,4)    0
+
+                                                       (1,3)           (2,4)
+                                                                                            2   (2,0)   (2,1)   (2,2)   (2,3)   (2,4)    0
+                                               (1,2)           (2,3)
+                                                       (2,2)           (3,3)
+                                                                                            3   (3,0)   (3,1)   (3,2)   (3,3)    0       0
+                                               (2,1)           (3,2)           (4,3)
+                                       (2,0)           (3,1)           (4,2)                4    0      (4,1)   (4,2)   (4,3)    0       0
+                                               (3,0)           (4,1)           (5,2)
+                                                                                            5    0       0      (5,2)    0       0       0
+
+
+                                                                                                     padding cells
+
+FIG. 14. Lattice-coordinate construction of the two-dimensional array representation used by the CNN decoder, illustrated
+for triangular color-code patches. Stabilizer faces are assigned integer coordinates in a primitive basis of the triangular dual
+lattice, obtained by projection onto the reciprocal basis. Patches of different code distances use the same basis and are padded
+to rectangular arrays.
+
+
+TABLE III. Hyperparameters of the CNN decoder at each code distance. Each binary detector event and its detector-type
+label are embedded into 512 features. The two detector slots at each lattice position are concatenated to give the 1024 channels
+processed by the residual backbone. Each pre-activation residual block reduces this width to 256 channels, applies the stated
+same-padded convolution, and restores the channel width. The shared local MLP before slice selection and the final two-layer
+MLP both use this width, with final hidden width dreadout .
+            Code     Embedding                 Residual Bottleneck Convolution                      Total parameters
+           distance    width       Channels     blocks        width           kernel       dreadout      (×106 )
+               3                                   4                                                      14.97
+               5        512           1024         6           256           3×3×3          1024          19.56
+               7                                   8                                                      24.16
+
+
+logical-flip logit. The spatial index map and slice selection are specified by the patch’s readout layout.
+   Training: For each distance and logical basis, the CNN training pool contained approximately 4.18 × 108 shots. A
+curriculum increased the number of syndrome-extraction rounds through r = 2, 4, . . . , 18, allocating 2 × 106 shots to
+each stage, before continuing at r = 20. An epoch consisted of 106 training examples, drawn from successive portions
+of the stored training data and shuffled within the epoch. Validation used a separate 4 × 106 shots from the unscaled
+emulator noise model every two epochs at r = 20 with batch size 4096. Checkpoints were selected by minimum
+validation logical-failure fraction; early-stopping patience was ten validation checks. Training used noise scale 4, while
+emulator validation and test used scale 1.
+   A separate CNN was trained for each pair of code distance d ∈ {3, 5, 7} and logical basis X, Y, Z, using the
+parameters in Table III. The hardware results in Table I and emulator results in Table II use the same nine validation-
+selected checkpoints listed in Table IV. The inputs were the two-dimensional arrays of stabilizer detection events and
+the projective-initialization flags, with the observable-flip bit as the binary target.
+   The optimizer used was AdamW with (β1 , β2 ) = (0.9, 0.999), ϵ = 10−8 , and weight decay 10−5 ; bias and normaliza-
+tion parameters were excluded from weight decay, and AMSGrad was disabled. The batch size was 1024 at d = 3, 5
+and 512 at d = 7, with initial learning rates 2 × 10−4 and 10−4 , respectively. We observed that reducing the batch
+size reduced the number of training shots needed to reach convergence. No gradient clipping was applied. The loss
+was the batch mean of 0.84(1 − pt )2 [− log(pt )], where pt is the predicted probability of the correct binary label. Thus
+the focal-loss coefficient 0.84 multiplies both classes, rather than assigning complementary weights to the two labels.
+A cosine-annealing schedule updated the learning rate after every optimizer step, with Tmax = 294,000 steps and
+ηmin = 5 × 10−6 . The learning rate was clamped to ηmin past Tmax steps.
+   Training used seed 42, deterministic trainer settings, bfloat16 mixed precision, and the highest float32 matrix-
+multiplication precision setting. Each run used one GPU at a time: an NVIDIA H100 80 GB for the initial training,
+followed by resuming training on an NVIDIA H200. The recorded software environment was Python 3.12.11, PyTorch
+                                                                                                                                         19
+
+
+
+                          CNN                                                                 Aggregate               Prediction
+
+
+
+
+  Layer 2
+
+
+
+
+  Layer 1
+
+
+
+
+  Input
+
+                                                                                         New round
+                                                                                                                           Space
+                                                   Syndrome round (time)                                                    (2D)
+
+                         Receptive field                              Recompute after new round
+
+
+FIG. 15. Causal-cone structure of the CNN during streaming inference, illustrated for two successive convolutional layers. Each
+plane represents a space–time feature volume, with the two spatial dimensions schematically projected onto one diagonal axis.
+Lavender regions show the receptive fields of two selected output features; dashed lines connect their boundaries across layers.
+The pink input slice denotes the newly available syndrome round, and pink outlines mark the temporal boundary region that
+must be computed or updated at each layer. This region extends one round further into the history with each convolutional
+layer. Earlier activations can be reused, and output features are aggregated to produce the decoder prediction.
+
+
+TABLE IV. Training resources at the selected CNN checkpoints used for the reported evaluation. Training began on a H100
+GPU and later resumed on a H200 GPU. The time after resuming training is shown in addition to the total training time.
+                                        d Basis Shots (106 ) Total time (h) Final resume (h)
+                                        3   X             228             4.65                0.71
+                                        3   Y             238             4.84                0.44
+                                        3   Z             274             5.36                2.16
+                                        5   X             356            29.03               12.19
+                                        5   Y             294            24.53                5.55
+                                        5   Z             270            22.68                3.89
+                                        7   X             172            38.65               15.86
+                                        7   Y             198            46.24                8.64
+                                        7   Z             224            53.05               11.23
+
+
+
+2.8.0 with CUDA 12.8, cuDNN 9.10.2, NumPy 2.2.6. Across the nine selected models, the cumulative cost was
+2.254 × 109 processed training shots and 229.03 single-GPU hours. The reported times measure elapsed trainer-fit
+time, including validation and in-fit overhead, and exclude offline data generation. They sum time on both GPU
+types and should not be interpreted as measurements on a single common device.
+Round-token transformer At each syndrome extraction round of the memory experiment, we collect X- and Z-type
+detector events, which indicate that the corresponding stabilizer measurement                        parity differs from its expected
+                                                                                                                                     value.
+For an R-round memory experiment, we get for example an array Xinit , X1 , Z1 , X2 , Z2 , . . . , XR , ZR , Xfinal , where
+each element is a vector of P detector bits, one per stabilizer plaquette (P = 3, 9, 18 for d = 3, 5, 7, respectively). For
+each round r, the input of the decoder is
+
+                                     fr = exr,1 , . . . , exr,P , ezr,1 , . . . , ezr,P , br , 1 − br
+                                                                                                     
+                                                                                                                                       (F2)
+                                                                                                                                           20
+
+(a)
+                     MLP/Graph                 Causal             Layer       Gating          Running
+                                                                                                               Summary            Output
+                      Encoder
+                                      ۩      Transformer          Norm        Layer         accumulators                          Head
+                                                Blocks
+
+      Detectors
+       events             Temporal
+                         Embedding
+
+(b)
+                                               Causal transformer block
+
+
+             Layer        Attention       Norm on             Output            Layer
+                                                        ۩                 ۩                    MLP         ۩
+             Norm          Heads            q, k             projection         Norm
+
+
+
+                            K, V
+                                          Time bias
+                           cache
+
+
+
+FIG. 16. Scheme of the architecture of the round-token transformer decoder. In (a) we represent the overall pipeline from
+                                                                                                      © 2025 Quantinuum. All Rights Reserved.
+syndrome extraction to logit output, in (b) the detailed structure of the causal transformer block. Additional description of
+details is provided in the main text.
+
+
+where the first P elements are all the X-type detector events, the following P are the Z-type ones, and the last two
+indicate whether it is a starting/ending event (br = 0/1, respectively), to help discriminate the Z-type null events.
+                  X/Z
+All the elements er,i are binary detector events computed as the sum mod 2 between two consecutive measurement
+outputs:
+                                           X/Z       X/Z      X/Z 
+                                          er,i = mr−1,i + mr,i      mod 2,                                      (F3)
+        X/Z
+with mr−1,i = 0 for r = 1.
+
+   MLP encoder. The MLP-based encoder processes this array using a small MLP, producing a vector of floating point
+elements which form a round’s token:
+                                                         Linear      GELU      Linear
+                                                      fr −−−−→ hr −−−−→ e
+                                                                        hr −−−−→ tr ,                                                  (F4)
+
+or explicitly:
+                                                                             
+                                                      tr = W2 GELU W1 fr + b1 + b2 ,                                                   (F5)
+
+which for d = 5 yields to the sizes W1 = (512, 20) and W2 = (384, 512). Each hidden neuron of the MLP can combine
+information from any X, Z detector and flags, allowing the encoder to learn spatial relationships and correlations
+between detector events within the same round. The output tr is a learned token vector. The same MLP weights
+process every step, so there is no rounds mixing within the encoder and no temporal correlation is analyzed at
+this level. The token’s components are learned features, and spatial correlations are encoded and mainly caught
+at this stage. This construction avoids creating a single token for each detector, and allows to generalize to lower
+dimensionality via padding of the input of the neural network.
+The token produced by the encoder is then modified by the addition of one more vector, namely a start embedding,
+providing information on how far the token’s round represented is from the start:
+
+                                                      tencoded
+                                                       i       −→ tencoded
+                                                                   i       ⊕ min(i, 4).                                                (F6)
+
+The values of this vector are clipped to 4 by choice, so that the bulk tokens are not intrinsically distinct from each
+other by construction, helping generalization across different number of rounds.
+The tokens are then passed through multiple causal transformer blocks, processing only the token of the present round,
+masking the future ones if provided. Inside each block, the inputs are normalized, and then attended by multiple
+heads. Queries and keys are normalized, and the latest keys and values are cached at each round. The workflow is as
+follows:
+                                                                                                                        21
+
+   1. compute queries, keys and values (Q, K, V ) for the new token;
+   2. store current K and V alongside those from earlier tokens;
+   3. use the new query to attend to all available keys and values, including the present ones, producing the attention
+      weights
+                                                                           
+                                                              qi kj
+                                            aij = softmaxj √          + bij                                        (F7)
+                                                               dhead
+      and the output is
+                                                            r
+                                                            X
+                                                     or =         arj vj ;                                            (F8)
+                                                            j=0
+
+
+   4. update the current token through the attention residual and feed-forward network.
+
+   The tokens have shape (B, S, D) while attention weights (B, Nheads , S, S), with B batch size, S sequence length
+(number of rounds = number of tokens per experiment), D token dimension, Nheads the number of attention heads.
+During one streaming step, a token has shape (B, 1, D) and weights (B, Nheads , 1, n), where n is the size of the available
+history (equal to round number).
+   Subsequently, a time bias is added to the attention scores in order to provide additional temporal information: a
+learned value βh (j − t), for current token t attending to source token j.
+   The output values of the attention heads are concatenated and projected out into a single vector, which is normalized
+and processed further by a narrow MLP with two residual connections, respectively. The resulting token is then further
+normalized and processed by a gating layer, which maps the token features to one value (between 0 and 1) used as
+a gate. The gates determine the tokens’ contributions to a normalized weighted mean (pooling). Each gate can
+therefore be calculated from its own token, without a softmax over the whole sequence, allowing the model to produce
+an output logit even for incomplete sequences. The vectors output by the gate are pooled by running accumulators,
+which are fixed-size totals that let the model update its readout
+                                                                P after each new token without pooling all previous
+tokens again. They include (i) the sum of the gates gj (G = j gj ), (ii) the gate-weighted sum of token vectors hj
+       P                                                      P
+(A = j gj hj ), (iii) the plain sum of token vectors (M = j hj ), and the number of tokens n processed so fare is
+also stored. From these totals a pooled quantity and the mean are computed:
+                                                      A                               M
+                                       pooled =                 ,            mean =     .                             (F9)
+                                                  max(G, 10−6 )                       n
+
+These two are concatenated and processed by the output head: a narrow MLP which produces a logit. From this
+number we calculate the normalized probability that the logical observable of the initial quantum state has flipped
+during the process. The parameters used for the this architecture are listed in Table VI.
+
+   Training. For every code distance and logical basis, the RTT training dataset contained 2 × 108 shots (1.732 × 108
+for d = 7, Z basis) with r = 20 rounds, plus 2×106 shots for each round count r = 2, 4, . . . , 18. All of them had a noise
+intensity upscaled by a factor 4. The last 2×106 shots of each r = 20 dataset were equally split and used for validation
+and test, respectively, leaving 1.98 × 108 training shots (1.712 × 108 for d = 7, Z basis). Each short-round dataset,
+instead, was split into 106 training, 5 × 105 validation and 5 × 105 test shots. Final evaluation was performed on
+additional data without noise upscaling. At every optimizer step one round count was chosen, either in strict rotation
+or from a fixed weighted schedule, and 4096 shot indices were drawn uniformly, with replacement, from that round
+count’s training split. Each RTT model was trained in one or more stages. Every stage started from the weights of
+the selected checkpoint of the previous stage (when indicated), or from random initialization, with a fresh optimizer
+state, learning-rate schedule and weight average. Validation ran every 4000 optimizer steps (every 2000 in some short
+stages) and after the last step. A separate RTT model was trained for each pair of code distance d ∈ {3, 5, 7} and
+logical basis X, Y, Z. The batch size was 4096 at every distance and stage. For the loss we used the batch mean of the
+binary cross-entropy between the output logit and the observable-flip bit. Gradients were clipped to a global ℓ2 norm
+of 1.0 and, after the first 200 steps, additionally to three times an exponential moving average (decay 0.99) of recent
+gradient norms. The learning rate was updated after every optimizer step: it warmed up linearly from ηmax /W to
+ηmax over W steps and then followed a cosine decay to 0.02 ηmax at the last step of the stage, with W 2%, 3%, 5% or
+10% of the stage’s steps, the number of steps is the stage’s sample budget divided by the batch size, and ηmax ranged
+from 5 × 10−5 to 2 × 10−4 .
+                                                                                                                                         22
+
+
+TABLE V. Training resources of the RTT models used for the hardware and emulator evaluations, counted up to the checkpoint
+that was selected or passed on to the next stage. The pool is the number of distinct shots in the dataset, used at least once: the
+bracketed value is the number of training examples processed, counting the repeated ones. Times are elapsed trainer hours on
+one NVIDIA H100 80 GB GPU. Rows marked with a superscript have been fine-tuned from a pre-trained model of a different
+basis: their pool and shots cover only the stages trained on that specific basis and distance, while the bracketed time adds the
+pre-training. The corresponding footnotes provide more details about it. The selected step is the one with the best validation
+out of all the training steps performed.
+                    d      Basis         Pool (106 )        Shots (106 )          Time (h)             Selected step
+                    3         X               207.0          18.6 (139)                0.24        24,000 / 97,656
+                    3         Y               198.0       197.8 (1,343)                3.21      328,000 / 366,210
+                    3         Z               198.0       197.1 (1,065)                2.54      260,000 / 366,210
+                    5         X               207.0         204.7 (967)                3.81      236,000 / 244,140
+                    5       Y (a)             198.0       197.9 (1,458)         4.62 (8.59)      356,000 / 366,210
+                    5          Z              198.0       197.6 (1,245)                3.96      304,000 / 366,210
+                    7          X              207.0       207.0 (1,851)               10.85      420,000 / 854,492
+                    7       Y (b)             207.0       204.8 (1,278)        8.20 (34.87)      240,000 / 244,140
+                    7       Z (c)             176.2       176.1 (2,117)       12.29 (26.66)      172,000 / 558,492
+                                       (a) Initialized from the selected d = 5 Z basis checkpoint.
+                                       (b) Initialized from the selected d = 7 Z basis checkpoint.
+    (c) Initialized from a d = 7 X-basis model previously trained on an earlier dataset. The pre-training details enters the bracketed
+
+                                                           ones of this model.
+
+
+TABLE VI. Hyperparameters of the architecture of the round-token transformer decoder at each code distance. A two-layer
+MLP of hidden width denc.,MLP compresses the detector bits of one round into a token of the given length. That sequence
+passes through the stated number of pre-norm transformer blocks, each with the given number of attention heads; head width
+is the token length divided by the head count, and dMLP is the hidden width of the feed-forward sub-layer, fixed at four times
+the token length.
+                 Code      Token Transformer Attention         Head                         Total parameters
+                distance length        blocks       heads      width dMLP denc. MLP              (×106 )
+                    3       256           8           8          32    1024        512             6.79
+                    5       384           8           6          64    1536        512            15.15
+                    7       512          10           8          64    2048       1024            33.40
+
+
+  The trainer used bfloat16 autocast, TF32 matrix multiplication and torch.compile. Each stage ran on a single
+NVIDIA H100 80 GB GPU. The packages used by the trainer were the following for all the trainings and evaluation:
+Python 3.12.13, PyTorch 2.8.0 with CUDA 12.8, cuDNN 9.10.2, NumPy 2.4.4 and Triton 3.4.0. The training of the
+decoders used a total of 1.601 × 109 distinct shots and processed 1.146 × 1010 training examples in 49.73 single-GPU
+hours, counting every stage once, and only up to the checkpoint that was selected or passed on. Including the X-basis
+pre-training of the d = 7, Z basis, it used 1.895 × 109 distinct shots and processed 1.425 × 1010 examples in 64.10
+hours.
+

@@ -1,0 +1,236 @@
+
+\chapter{ML-KEM: The Ring, the Number Theoretic Transform, and Compression}
+\label{ch:mlkem-ntt}
+
+\section{Why Multiplication in the Ring Is Expensive}
+
+Multiplication in $R_q$ is the one operation in the scheme that is not cheap. The
+straightforward way to multiply two degree-255 polynomials is the schoolbook method: each
+of the 256 coefficients of the product is a sum of 256 products, so the product costs
+$256^2 = 65536$ coefficient multiplications, each of which is a multiplication and a
+reduction modulo 3329. The polynomials are short, but there are many of them. Key
+generation alone requires $k^2$ polynomial products to form the public vector
+$\mathbf{t} = \mathbf{A}\mathbf{s} + \mathbf{e}$, that is four products for ML-KEM-512,
+nine for ML-KEM-768 and sixteen for ML-KEM-1024, and encapsulation and decapsulation
+require a few more each.
+
+FIPS 203 declines to do this. Section 2.4.5 states that for efficiency reasons
+multiplication in $R_q$ will not be used, and that the standard's multiplication is
+performed in a different ring entirely. The route it takes is the number-theoretic
+transform, which is not an approximation of the schoolbook product but an exact
+restructuring of it: the same product, computed with about a twenty-fifth of the
+multiplications.
+
+\section{The Factorisation of \texorpdfstring{$X^{256} + 1$}{X256 + 1}}
+
+The modulus is chosen so that the polynomial splits. Since $q = 3329 = 2^8 \cdot 13 + 1$,
+the multiplicative group modulo $q$ has order 3328, which is divisible by 256 but not by
+512. FIPS 203, Section 4.3, states the two facts that follow: there are 128 primitive
+256th roots of unity in $\ZZ_q$ and no primitive 512th roots, and the integer
+$\zeta = 17$ is a primitive 256th root of unity modulo $q$, so that
+$\zeta^{128} \equiv -1$ and $\zeta^{256} \equiv 1$.
+
+Those roots give the factorisation. The primitive 256th roots of unity are precisely the
+odd powers $\zeta^1, \zeta^3, \dots, \zeta^{255}$, and pairing them as
+$\zeta^{2i+1}\zeta^{-2i-1} = 1$ produces the quadratic factors. FIPS 203, equation
+(4.10), writes the result as
+
+\begin{equation}
+  X^{256} + 1 = \prod_{i=0}^{127} \left( X^2 - \zeta^{\,2\,\mathrm{BitRev7}(i)+1} \right),
+\end{equation}
+
+where $\mathrm{BitRev7}(i)$ is the bit reversal of the seven-bit integer $i$: if
+$i = i_0 + 2i_1 + 4i_2 + \dots + 64i_6$ with $i_j \in \{0,1\}$, then
+$\mathrm{BitRev7}(i) = i_6 + 2i_5 + 4i_4 + \dots + 64i_0$. The bit reversal is not
+decoration. It is the permutation that puts the twiddle factors of the Cooley--Tukey
+butterfly in the order the butterfly consumes them, and an implementation that reverses
+the bits in the wrong place produces a transform that is not invertible.
+
+\section{The Target Ring and the Isomorphism}
+
+Dividing $X^{256}+1$ by the quadratic factors of equation (4.10) shows that
+$R_q$ is isomorphic to a ring $T_q$ built from 128 quadratic rings. FIPS 203, equation
+(4.11), defines $T_q$ to be the direct sum of the rings
+$\ZZ_q[X]/(X^2 - \zeta^{2\,\mathrm{BitRev7}(i)+1})$ for $i = 0, \dots, 127$: an
+element of $T_q$ is a 128-tuple, one residue of degree at most one in each coordinate,
+the addition is componentwise, and the multiplication is componentwise.
+
+The isomorphism is the transform itself. Equation (4.12) defines the NTT representation
+of a polynomial $f$ to be the tuple of its remainders modulo the 128 quadratic factors,
+and equation (4.13) says how that tuple is laid out in the 256-entry array the
+implementations use: the remainder of $f$ modulo the $i$-th factor is
+$\hat{f}[2i] + \hat{f}[2i+1]X$. Equation (4.9) is the statement that matters:
+
+\begin{equation}
+  f \circ_{R_q} g = \operatorname{NTT}^{-1}\left( \hat{f} \circ_{T_q} \hat{g} \right),
+\end{equation}
+
+where the circle on the left denotes multiplication in $R_q$ and the circle on the right
+denotes multiplication in $T_q$.
+
+Multiplication in $T_q$ is where the speed comes from. Equation (4.14) and Algorithm 12
+give the coordinate rule. Writing the two residues as $a_0 + a_1X$ and $b_0 + b_1X$
+modulo $X^2 - \gamma$, with $\gamma = \zeta^{2\,\mathrm{BitRev7}(i)+1}$, and using
+$X^2 \equiv \gamma$, the product is
+
+\begin{equation}
+  c_0 = a_0 b_0 + a_1 b_1 \gamma, \qquad c_1 = a_0 b_1 + a_1 b_0
+  \pmod q .
+\end{equation}
+
+Four multiplications, two additions and one reduction, for each of the 128 coordinates.
+There is no convolution anywhere in it, and the cost does not grow with the degree of the
+polynomials.
+
+\begin{theorem}{The transform is exact}
+Let $f, g \in R_q$. Then
+$\operatorname{NTT}^{-1}(\operatorname{NTT}(f) \circ_{T_q}
+\operatorname{NTT}(g)) = f \circ_{R_q} g$ exactly, with no rounding at any stage.
+\end{theorem}
+
+\begin{proof}
+Equation (4.9) is the isomorphism statement of FIPS 203, Section 4.3, and it is an
+equality in the ring, not an approximation of one. The construction of $T_q$ is obtained
+by the Chinese remainder theorem from the factorisation of equation (4.10), whose factors
+are pairwise coprime because the exponents $2\,\mathrm{BitRev7}(i)+1$ are distinct odd
+numbers below 256, so the corresponding roots of unity are distinct. The remainder map
+from $R_q$ onto $T_q$ therefore has the stated inverse, and the transform is that
+inverse, computed by Algorithm 9 and Algorithm 10. Every step of both algorithms is a
+sum, a difference or a multiplication modulo $q$, so no error is introduced anywhere.
+\end{proof}
+
+\section{The Butterfly}
+
+Algorithm 9 computes the transform. It works through seven layers, with the block length
+halving at each step, and it never leaves the array: the input copy is overwritten. At
+each layer the twiddle factor is $\zeta^{\mathrm{BitRev7}(i)}$, with the index $i$
+running upwards from 1 across the whole algorithm rather than restarting inside each
+block, and the butterfly itself is the standard Cooley--Tukey pair: with
+$t = \zeta \cdot \hat{f}[j+\mathrm{len}]$, the pair
+$\hat{f}[j], \hat{f}[j+\mathrm{len}]$ becomes $\hat{f}[j] + t$ and
+$\hat{f}[j+\mathrm{len}] - t$.
+
+There are 128 butterflies in each layer and seven layers, so 896 butterflies, each with
+one modular multiplication. Algorithm 10 is the inverse: the layers run in the opposite
+order, from length 2 up to length 128, the index $i$ runs downwards from 127, and the
+two halves of the butterfly are recombined in the opposite way, with the twiddle factor
+multiplying the difference rather than the sum. The final line of Algorithm 10
+multiplies every entry by 3303, which is $128^{-1} \bmod q$, since
+$128 \cdot 3303 = 422784 = 127 \cdot 3329 + 1$. The factor is there because each of
+the seven inverse layers contributes a factor of two, and $2^7 = 128$.
+
+The whole cost of one polynomial product is now visible: 896 multiplications for the
+forward transform, 512 for the 128 coordinate products, 896 for the inverse transform and
+256 for the final scaling, which is 2560 modular multiplications against the 65536 of the
+schoolbook product.
+
+Two tables of constants in Appendix A of the standard remove the computation of the
+twiddle factors from the hot path. The first lists the 128 values of
+$\zeta^{\mathrm{BitRev7}(i)} \bmod q$ used by Algorithms 9 and 10, beginning with the
+value 1, then 1729, 2580 and 3289. The second lists the 128 values of
+$\zeta^{2\,\mathrm{BitRev7}(i)+1} \bmod q$ used by Algorithm 11, beginning with 17 and
+$-17$.
+
+\section{The Schoolbook Product, and the Sign on the Wrap-Around Term}
+
+The transform is worth checking against the product it replaces. In $R_q$ the relation
+$X^{256} = -1$ governs the reduction, so the coefficient of $X^i$ in the product of two
+polynomials is
+
+\begin{equation}
+  (f \circ g)[i] = \sum_{j=0}^{255} f[j] \, g[(i-j) \bmod 256] \,
+  (-1)^{\lfloor (i-j)/256 \rfloor} \pmod q .
+\end{equation}
+
+The factor $(-1)^{\lfloor (i-j)/256 \rfloor}$ is the sign on the wrap-around term: it is
+negative exactly when the second index has to wrap around the end of the polynomial, and
+it is the algebraic content of $X^{256} = -1$. FIPS 203 does not print this formula,
+because Section 2.4.5 excludes multiplication in $R_q$ from the standard's algorithms; it
+is given here as the definition the transform reproduces, and an implementation that
+disagrees with it disagrees with the standard.
+
+The distinction between this product and the compression of the next section is worth
+keeping in view. The transform is exact: it computes the schoolbook product with no loss
+whatsoever, and the only approximation in the whole of K-PKE is the compression of $u$ and
+$v$, which is deliberate and which the noise budget is built to survive.
+
+\section{Compression and Decompression in the Ring}
+
+Compression is applied coefficientwise. The array $\mathbf{u}$ of 256 coefficients is
+compressed with $\operatorname{Compress}_{d_u}$, giving 256 values of $d_u$ bits, and the
+array $\mathbf{v}$ is compressed with $\operatorname{Compress}_{d_v}$, giving 256 values
+of $d_v$ bits. With the rules of FIPS 203, equations (4.7) and (4.8), and the nearest
+integer rounding that the standard's bracket denotes:
+
+\begin{equation}
+  \operatorname{Compress}_d(x) = \operatorname{round}\!(\left(\tfrac{2^d}{q} x\right)
+  \bmod 2^d,
+\end{equation}
+
+\begin{equation}
+  \operatorname{Decompress}_d(y) = \operatorname{round}\!(\left(\tfrac{q}{2^d} y\right).
+\end{equation}
+
+Decompression followed by compression returns the input:
+$\operatorname{Compress}_d(\operatorname{Decompress}_d(y)) = y$ for every
+$y \in \ZZ_{2^d}$ and every $d < 12$, because $q > 2^d$ for every $d$ used here, so
+each compressed value corresponds to exactly one value of $y$. Compression followed by
+decompression is the lossy direction, and its error is what the noise budget has to
+absorb.
+
+The budget is comfortable. The decryption noise is bounded by 26 in the coefficient for
+ML-KEM-768, as the previous chapter computed, while the rounding boundary that separates
+the two encodings of a message bit sits at $q/4 = 832.25$. The recovered value
+$w[0]$ therefore lands within 26 units of either 0 or 1665, and
+$\operatorname{Compress}_1$ rounds it back to the bit it was. Compression with
+$d_u = 10$ bits and $d_v = 4$ bits is lossy in the same way, and the same margin
+protects it.
+
+\section{Two Errata}
+
+The standard carries a published errata spreadsheet, and two of its entries touch
+exactly the material of this chapter and the last.
+
+The first, dated 31 March 2025, concerns Appendix A. Algorithms 9 and 10 use the zeta
+values for $i = 1, \dots, 127$, but the table in Appendix A also includes the value 1,
+corresponding to $i = 0$. NIST's proposed correction adds a sentence to the appendix
+explaining that the value 1 has been included so that the $i$-th entry of the array is
+$\zeta^{\mathrm{BitRev7}(i)}$. An implementation that reads the appendix table as a
+zero-based array of 128 twiddle factors is therefore using the first entry for $i = 0$
+and shifting every later entry by one, and it will produce a transform that does not
+invert.
+
+The second, dated 17 October 2025, corrects a comment in Section 5.3. In Algorithm 15,
+line 7, the printed comment reads "decode plaintext m from polynomial v", but $v$ is not
+used in the algorithm; the correct comment reads "decode plaintext m from polynomial w",
+because the plaintext is decoded from $\mathbf{w} = \mathbf{v} - \operatorname{NTT}^{-1}
+(\hat{\mathbf{s}}^{\mathsf{T}} \circ \operatorname{NTT}(\mathbf{u}'))$. The comment
+is a comment and the algorithm is unchanged, but an implementer who reads the standard
+carefully will meet both errata, and both are recorded here so that the book's text and
+its code do not contradict each other.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_ntt_factors.pdf}
+\caption{The factorisation of $X^{256} + 1$ over $\ZZ_{3329}$ into 128 quadratic factors, and the correspondence between the coefficients of a polynomial in $R_q$ and its 256-point transform.}
+\label{fig:ntt-factors}
+\end{figure}
+
+\begin{keytakeaways}
+\item Multiplication in $R_q$ by the schoolbook method costs 65536 coefficient
+multiplications, and FIPS 203 declines to use it. The number-theoretic transform
+computes the same product in about 2560 modular multiplications.
+\item The modulus was chosen so that $X^{256}+1$ splits into 128 quadratic factors
+$X^2 - \zeta^{2\,\mathrm{BitRev7}(i)+1}$, with $\zeta = 17$ a primitive 256th root
+of unity modulo 3329. The bit reversal in the exponent is what the butterfly needs.
+\item The transform is an exact isomorphism, not an approximation: the only lossy step in
+K-PKE is the compression of the ciphertext components.
+\item Algorithm 10 ends by multiplying every entry by 3303, which is $128^{-1} \bmod q$
+and undoes the factor of two contributed by each of the seven inverse layers.
+\item The compression functions round to the nearest integer in the rational numbers, and
+the rounding boundary at $q/4 = 832.25$ sits far enough from the noise, which is bounded
+by 26 for ML-KEM-768, for the recovered bit to survive.
+\item Two errata of FIPS 203 touch this material: the Appendix A twiddle table includes
+the entry for $i = 0$, and the comment on line 7 of Algorithm 15 reads polynomial $w$,
+not polynomial $v$.
+\end{keytakeaways}

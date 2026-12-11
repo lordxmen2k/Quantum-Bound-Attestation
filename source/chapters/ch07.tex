@@ -1,0 +1,111 @@
+\chapter{Message Authentication Codes and the Pseudo-Random Function View}
+\label{ch:hmac}
+
+% Exclusive-or. The house style forbids \oplus and the book defines no
+% exclusive-or macro; Fira Math carries U+2295, the operator RFC 2104
+% writes as the exclusive-or of a key block with ipad or opad.
+% The circled XOR is defined in the preamble, because the mathematics
+% font does not carry U+2295 and it would typeset as a missing-glyph box.
+
+\section{The message authentication code and its verification equation}
+
+A message authentication code is a keyed function. For a key $k$ drawn uniformly from a key space, $\mac_k$ maps a message to a tag of fixed length $t$:
+\[
+  \mac_k : \{0,1\}^{*} \longrightarrow \{0,1\}^{t}.
+\]
+The sender computes $t = \mac_k(m)$ and transmits the tag with the message. The receiver, holding the same key, computes $t' = \mac_k(m)$ and accepts if and only if $t' = t$. The comparison is made in time independent of the tag's content, so that the receiver's behaviour reveals nothing about the correct tag.
+
+The security requirement is unforgeability under chosen-message attack. The adversary has oracle access to $\mac_k$: it submits messages of its own choosing and receives the tags. It wins if it outputs a pair $(m^{*}, t^{*})$ with $m^{*}$ never submitted and $\mac_k(m^{*}) = t^{*}$. The advantage of the adversary is the probability of winning, and the requirement is that this probability be negligible for every efficient adversary.
+
+That is the whole of the guarantee. The tag says that whoever produced it held $k$. It does not say which party held $k$, and it cannot.
+
+\section{A MAC and a signature differ in one word: who holds the key}
+
+The difference between a message authentication code and a digital signature is one sentence: a MAC is verified with the same key that produces it, and a signature is verified with a different key from the one that produces it.
+
+A MAC key is symmetric. The sender and the receiver both hold it, so both can compute $\mac_k(m)$ for any message $m$, and a tag produced by the receiver is indistinguishable from a tag produced by the sender. A third party without the key cannot check the tag at all.
+
+A signature key pair is asymmetric. The private key signs and the public key verifies. RFC 8032's Ed25519 verification shows the shape: to verify a signature ENC(R) || ENC(S) on a message M under the public key ENC(A), the verifier computes h = H(ENC(R) || ENC(A) || M) and checks the group equation (RFC 8032, Section 5.1.7). Everything the verifier needs is public. The verifier may be a stranger, the signature may be published in a transparency log, and the signer cannot deny producing it, because the signer alone holds the private key. That last property is non-repudiation, and it is exactly what a MAC does not have.
+
+This book needs both, and the split follows from who must check the result. The software artefact and the model weights carry ML-DSA-65 signatures (FIPS 204): a third party must be able to verify that a named signer vouched for a named digest, without a secret and long after the transaction. The payload is bound with an authenticated-encryption tag, because the party that must check that binding is the recipient of the payload, the one who holds the key.
+
+Ed25519 is not an option for the signature role in a post-quantum protocol. NIST IR 8547, Table 2, lists EdDSA with ECDSA and RSA among the quantum-vulnerable digital signature algorithms, deprecated after 2030 and disallowed after 2035.
+
+\section{RFC 2104's HMAC}
+
+RFC 2104 defines HMAC from any iterated hash function $\hash$. Let $B$ be the block length of $\hash$ in bytes and $L$ the length of its output in bytes. Two fixed byte strings are defined:
+\[
+\begin{aligned}
+  \mathrm{ipad} &= \text{the byte } \mathrm{0x36} \text{ repeated } B \text{ times},\\
+  \mathrm{opad} &= \text{the byte } \mathrm{0x5C} \text{ repeated } B \text{ times},
+\end{aligned}
+\]
+and the construction is
+\[
+  \mathrm{HMAC}_K(\mathrm{text}) = \hash\!\left( (K \xorop \mathrm{opad}) \parallel \hash\!\left( (K \xorop \mathrm{ipad}) \parallel \mathrm{text} \right) \right),
+\]
+where $\xorop$ is exclusive-or and $\parallel$ is concatenation. The key $K$ is zero-padded to $B$ bytes; a key longer than $B$ bytes is hashed first, and the $L$-byte output is used as the key. RFC 2104 recommends a key of at least $L$ bytes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_hmac_structure.pdf}
+\caption{The HMAC construction of RFC 2104: the message is hashed twice, once with an inner padded key and once with an outer padded key.}
+\label{fig:hmac-structure}
+\end{figure}
+
+For SHA-384 the two parameters are $B = 128$ bytes, the 1024-bit block of FIPS 180-4, and $L = 48$ bytes, the 384-bit digest.
+
+The construction is not a convenience wrapper around hashing the key and then hashing the message. The reason is the length-extension attack of the previous chapter: the interface $\hash(K \parallel M)$ lets an adversary who has seen one tag extend the message and compute a second valid tag. HMAC's two-stage structure closes that interface. The inner hash's output is a value the adversary cannot predict, because it depends on the secret key; the outer hash is then applied to the string $(K \xorop \mathrm{opad}) \parallel \mathrm{inner}$, and the adversary cannot extend that string, because extending it would require the outer hash's intermediate state, which it does not have.
+
+RFC 2104 also records the implementation consequence: the compression-function states after the blocks $(K \xorop \mathrm{ipad})$ and $(K \xorop \mathrm{opad})$ may be computed once per key and stored, and the stored values must be protected with the same care as the key itself.
+
+\section{The compression-function view}
+
+Write the inner hash as a chain of compression-function calls $C$. The inner value is the result of compressing $(K \xorop \mathrm{ipad}) \parallel \mathrm{text}$ through that chain from the fixed initial value $IV$ of $\hash$, and the outer hash then compresses $(K \xorop \mathrm{opad}) \parallel \mathrm{inner}$. The compression-function view says that the inner value is a keyed function of the text whose key is the pair $(IV, K \xorop \mathrm{ipad})$, a key the adversary cannot use, because the adversary sees the digest but not the chaining value that resuming the chain would require.
+
+The standard result, which RFC 2104, Section 6, names as the basis of the construction, is that HMAC is a pseudo-random function if the compression function $C$ of $\hash$ is one. In quantitative form, an adversary that distinguishes HMAC from a random function yields a distinguisher for the compression function, with a birthday-type loss of order $q^{2}/2^{n}$ in the advantage, where $q$ is the number of queries and $n$ the width of the compression function's output. The constant in that term is not reproduced here; the shape of the bound is the point.
+
+The status of that assumption should be stated plainly. The compression function of a concrete hash is not known to be a pseudo-random function, and no proof is known that it is one. The reduction is therefore a heuristic in the sense of the previous chapter: it converts an attack on HMAC into an attack on the compression function, and the security of the whole rests on the best known attack against that compression function, which for SHA-384 is the collision work of Chapter \ref{ch:hash-functions}.
+
+RFC 2104, Section 6, states the dependence in its own words. The security of the mechanism ``depends on cryptographic properties of the hash function H: the resistance to collision finding (limited to the case where the initial value is secret and random, and where the output of the function is not explicitly available to the attacker), and the message authentication property of the compression function of H when applied to single blocks''. The second clause is the compression-function view. The first is why a public digest and a secret tag are different objects.
+
+That parenthesis carries the whole difference between the two chapters. The digest in the manifest is public, and its collision resistance is what protects it. The tag of HMAC is computed over an intermediate value that the adversary is never given, and it is the unpredictability of that tag that protects it. The same hash function enters both, with opposite requirements on its output.
+
+RFC 2104 also records the best known attack on HMAC itself: a birthday attack on $\hash$, needing about $2^{n/2}$ known messages under the same key, which for a 128-bit output is about $2^{64}$ messages, and which RFC 2104 contrasts with the offline collision attack on a keyless hash.
+
+\section{The pseudo-random function view and the hybrid argument}
+
+A pseudo-random function is a keyed function $\prf_k$ that no efficient adversary can distinguish from a uniformly random function on $\{0,1\}^{*} \to \{0,1\}^{t}$, given oracle access to the function and knowledge of the key.
+
+The hybrid argument is what connects the two notions. Let $\mathcal{A}$ be an adversary that forges a MAC: it has oracle access to $\mac_k$ and wins if it produces a valid $(m^{*}, t^{*})$ on a message it never submitted. Replace the real MAC in that game by a uniformly random function $R$. In the hybrid game $\mathcal{A}$ can win only by guessing the tag of a message it never asked about, which has probability at most $q/2^{t}$ provided that $R$ is injective on the messages $\mathcal{A}$ submitted. Since $\mathcal{A}$'s success in the real game and its success in the hybrid differ by at most the advantage with which $\mathcal{A}$ distinguishes $\mac_k$ from $R$, a MAC whose tags are unique is a pseudo-random function.
+
+HMAC's tags are unique as long as $\hash$ has no collisions, because two distinct messages produce the same tag only if their inner digests agree. This is the collision-resistance clause of RFC 2104, Section 6, used for a second purpose: the property that makes a digest a safe name for an artefact also makes a tag a safe name for a message.
+
+The converse direction is the one this protocol uses in practice. If $\prf_k$ is a secure pseudo-random function, then the tag $t = \prf_k(m)$ is a secure MAC, by the same hybrid: a random function hands out tags that the adversary cannot predict for messages it has not submitted.
+
+The key derivation of this book is built on that direction. HKDF (RFC 5869) uses HMAC as its pseudo-random function:
+\[
+\begin{aligned}
+  \mathrm{PRK} &= \mathrm{HMAC\text{-}Hash}(\mathrm{salt}, \mathrm{IKM})\\
+  T(0) &= \eps\\
+  T(i) &= \mathrm{HMAC\text{-}Hash}(\mathrm{PRK}, T(i-1) \parallel \mathrm{info} \parallel i)
+\end{aligned}
+\]
+so the 32-byte shared secret that ML-KEM produces is expanded into the 256-bit AEAD key by a pseudo-random function whose security is the security of HMAC-SHA-384. HMAC also appears inside the NIST hash-based signature standard: FIPS 205 instantiates the pseudo-random function of its 192-bit and 256-bit parameter sets with HMAC-SHA-512, and its 128-bit sets with SHA-256 and MGF1-SHA-256.
+
+\section{What a MAC cannot do}
+
+A MAC binds a message to a key, and to nobody else. Both parties hold the key, so a tag cannot separate the sender from the receiver, and a party without the key cannot check the tag at all. A tag is evidence for the two parties to each other and for nobody else. A MAC cannot provide non-repudiation, and no amount of engineering changes that: it is a property of the key distribution, not of the algorithm.
+
+This matters for the four-way binding of this book, and it decides the architecture. The binding must be checkable by two kinds of party. The consumer of a released model, an auditor, a regulator, a member of the public, holds no AEAD key and can neither compute nor check an AEAD tag; the tag is checked only by the recipient, who holds the key derived from the ML-KEM shared secret. If the binding of the software digest, the model digest and the origin to the payload rested on a MAC alone, the public side of the protocol would have nothing to check, and the four components would be bound to each other in a way that no outsider could examine.
+
+The architecture therefore splits the work in two. The ML-DSA-65 signature over the manifest carries the public, evidentiary half of the binding: it says which signer vouched for which digests, and anyone with the signer's public key can check that, at any later date, without a secret and without the cooperation of the recipient. The AEAD tag carries the confidential half: it makes the payload inseparable from the signed claim for the party that holds the key. Chapter \ref{ch:aead} shows that the two halves are welded together by putting the digests into the associated data, where the scope of the tag covers them.
+
+\begin{keytakeaways}
+\item A MAC is verified with the key that produces it; a signature is verified with a different key. That single difference decides who can produce one and who can check one.
+\item A MAC gives unforgeability against an adversary who does not hold the key, and gives nothing else: no non-repudiation, no public verification.
+\item HMAC is RFC 2104's two-stage construction with ipad and opad, and it exists because the one-stage construction is broken by length extension.
+\item HMAC is a pseudo-random function when the compression function of the hash is one, and a secure MAC when the hash is collision-resistant. Both claims are reductions to the compression function, and both are heuristics about a concrete hash.
+\item This book signs with ML-DSA-65 and encrypts with AES-256-GCM; Ed25519, ECDSA and RSA are quantum-vulnerable and stand on NIST's deprecation path.
+\item A tag binds a message to a key and to nobody else, which is why the public half of the four-way binding has to be a signature.
+\end{keytakeaways}

@@ -1,0 +1,175 @@
+% =====================================================================
+%  Chapter 2
+% =====================================================================
+\chapter{What Attestation Is For}
+\label{ch:attestation}
+
+Attestation is the production of evidence about a statement about a
+computational entity, by that entity or by something that vouches for it, in a
+form that a third party can check. The vocabulary matters, and it is the
+vocabulary of RFC 9334, the IETF's architecture for remote attestation
+procedures. This chapter uses it.
+
+A \emph{claim} is a statement about the state of an entity: that it is running
+a particular binary, that it holds a particular key, that it was produced by a
+particular build system. A \emph{evidence} is the artefact that carries the
+claim: a signature over a measurement, a quote over a TPM, a certificate
+chain. An \emph{endorsement} is a third party's statement that a piece of
+evidence should be believed --- a certificate authority's signature on a
+certificate, a build system's attestation of a provenance statement.
+
+The reason the distinction exists is practical. A verifier cannot usually
+recompute the claim. It can recompute a hash of the file on disk, but it cannot
+recompute \emph{which build system produced this file}, nor \emph{whether the
+process running this code has not been tampered with}, nor \emph{whether the
+model loaded into memory is the model that was signed}. Those are claims about
+history and about runtime state, and they are made by other parties. The
+evidence is the mechanism by which a party that cannot observe the truth
+nevertheless conveys it in a form that a party that cannot trust the conveyer
+can check.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_trust_chain.pdf}
+\caption{The trust chain of an attested deployment. Each link is checked by the
+verifier against the link above it, and the chain terminates in a trust anchor
+that the verifier holds out of band.}
+\label{fig:trust-chain}
+\end{figure}
+
+\section{Three properties, and why none of them is enough}
+\label{sec:three-properties}
+
+Any useful attestation carries three properties, and it is worth stating them
+separately because protocols fail by satisfying one and dropping another.
+
+The first is \emph{freshness}: the evidence must be about the current state of
+the entity, not about a state it was in when the evidence was produced. A
+signature over a measurement of firmware is perfectly authentic and perfectly
+useless if the firmware was patched an hour ago. Freshness is the reason
+attestation protocols carry nonces, epochs and sequence numbers.
+
+The second is \emph{unspoofability}: the entity must not be able to produce
+evidence about a state it is not in. This is the property that separates
+attestation from a self-report, and it is why attestations are rooted in
+hardware --- a TPM, a secure element, a measured boot chain --- rather than in
+an environment variable.
+
+The third is \emph{verifiability}: the evidence must be checkable by a party
+that holds only public information, such as a public key and a reference value.
+
+A scheme that satisfies all three is what an attestation protocol is for. A
+scheme that satisfies two is a scheme with an attack, and the attack is
+usually in the one it dropped.
+
+\section{Integrity, authentication, and provenance}
+\label{sec:integrity-auth-provenance}
+
+Three words are used interchangeably in this area and should not be.
+
+\emph{Integrity} is the property that a byte string has not changed since some
+point. A hash provides it against an adversary who cannot find a collision, and
+an AEAD tag provides it against an adversary who cannot forge. Integrity says
+nothing about \emph{who} produced the bytes.
+
+\emph{Authentication} is the property that a message came from a particular
+party. A MAC says it under a shared secret; a signature says it under a private
+key. Authentication says nothing about whether the content is any good.
+
+\emph{Provenance} is the property that a byte string came from a particular
+process: that this build of this source produced this binary, that this
+evaluation produced this model, that this device produced this key.
+
+Provenance is the interesting one for this book, and it is the one that four
+separate digests cannot supply. A digest of a model file tells you the bits.
+It does not tell you who trained the model, on what data, under what licence,
+or whether the evaluation that certified it was ever run. Two of the primitives
+this book uses carry provenance claims: in-toto Statements and SLSA provenance
+predicates, discussed in Part~VI. A digest carries none.
+
+\section{The gap that a four-way binding closes}
+\label{sec:provenance-gap}
+
+Consider the ordinary state of a machine-learning deployment in 2026. The model
+is downloaded from a registry. The inference code is a container image built by
+a CI pipeline. The request arrives with a tenant identity in a header. The
+response is encrypted. Each of these has its own mechanism, and each mechanism
+answers a narrow question.
+
+The container registry tells you which digest of an image was pushed. It does
+not tell you which model was inside it, or whether the image was built from the
+source anyone reviewed. The model registry tells you which weights were
+uploaded. It does not tell you which code will load them, or which tenant
+requested them. The tenant header tells you who asked. It does not tell you
+what was run to answer them. The encryption tells you that the bytes were
+sealed to a key. It does not tell you what was inside.
+
+Each mechanism is doing its job. The problem is that the deployment's actual
+claim --- \emph{this model, running in this build, for this tenant, on this
+data} --- is a claim about the conjunction, and no mechanism speaks for the
+conjunction.
+
+This is the gap a four-way binding closes, and it is worth being precise about
+what it does and does not buy. It binds the four digests to the ciphertext and
+to the signature. It therefore establishes: \emph{this bundle, with these four
+digests, was produced by the holder of the signing key, and the ciphertext was
+sealed to a key established between that party and the verifier}. It does not
+establish that the software is free of vulnerabilities, that the model is
+accurate, that the training data was lawfully obtained, or that the origin
+claim is truthful about the physical location of the device. A binding is a
+statement about the coherence of a bundle, not about the goodness of its parts.
+
+\section{Why the four-way binding is the right shape}
+\label{sec:why-four}
+
+A reader might reasonably ask whether binding four digests together is the
+right move, or whether it is a complication that a better-designed deployment
+would avoid. There are three reasons it is right.
+
+First, the four artefacts are produced by different parties under different
+keys. Any scheme that binds them requires the binding to happen somewhere, and
+the place where they meet is the verifier's input. A bundle is the natural
+place.
+
+Second, a bundle travels. The artefacts are assembled at one point and
+delivered to another, possibly through infrastructure that stores, indexes and
+repackages them. A relation that is checked only at assembly time is a
+statement about a moment, and the bundle is what actually travels. Binding the
+relation into the bundle makes it survive the journey.
+
+Third, the alternative is to sign a structure that contains all four, which
+requires every party to sign --- or requires one party to hold every party's
+key. The first is a coordination problem that grows with the deployment; the
+second is a key custody problem that is worse. Binding the digests into the
+authenticated encryption avoids both, at the cost of one construction that
+everyone can evaluate.
+
+\begin{commonmyths}
+\item \textbf{A signed model is a trusted model.} A signature over a digest
+establishes who published the bytes and that they have not changed since. It
+establishes nothing about the training data, the evaluation, the licence, or
+the accuracy. This book uses signatures as components of a binding, and never as
+a substitute for an evaluation.
+\item \textbf{An encrypted payload is a private payload.} Encryption
+establishes that the bytes are not readable without the key. It does not
+establish what they say, who sent them, or what they are bound to. The last of
+those is what this protocol supplies.
+\item \textbf{A digest chain is a provenance chain.} Hashing a file and
+hashing that hash produces a commitment to the file, not to the process that
+produced it. Provenance requires a party who was in a position to observe the
+process and who is willing to be accountable for the statement.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item Attestation is evidence about a claim, produced by someone in a position
+to know, checkable by someone who holds only public information.
+\item Freshness, unspoofability and verifiability are three separate
+properties, and a protocol that drops one of them has an attack in the place
+it dropped.
+\item Integrity, authentication and provenance are different claims. A digest
+gives the first; it never gives the third.
+\item The deployment's real claim is about a conjunction of four artefacts,
+and no individual mechanism speaks for the conjunction.
+\item A four-way binding establishes coherence, not goodness. It says the
+bundle is internally consistent and untampered, and nothing more.
+\end{keytakeaways}

@@ -1,0 +1,495 @@
+% =====================================================================
+%  Back matter: what's next, glossary, references, further reading, index,
+%  acknowledgments, about the author, colophon.
+% =====================================================================
+
+% ---- What's next --------------------------------------------------------
+\chapter*{What's Next}
+\addcontentsline{toc}{chapter}{What's Next}
+\markboth{What's Next}{What's Next}
+
+The protocol in Part~IV binds four things together and Part~V attacks it and
+reports what the attack found. What remains is the work that the protocol
+deliberately leaves to the deployment.
+
+\textbf{Replace the primitives.} The reference implementation's post-quantum
+arithmetic is written in interpreted Python so that it can be compared against
+the standard line by line. It is not fast enough to carry anything that
+matters. The interface is small, the validation suite is published, and the
+substitution is mechanical: keep the interface, replace the arithmetic, and
+run the suite. Chapter~\ref{ch:pure-python} gives the measurements.
+
+\textbf{Pin the reference values.} The protocol binds; it does not decide.
+Somewhere in every deployment there must be a statement of which software
+digest is acceptable and which model digest is acceptable, and that statement
+must live outside the bundle. Chapter~\ref{sec:reference-values} says what
+that statement has to satisfy.
+
+\textbf{Decide the algorithm set.} The reference implementation uses
+ML-KEM-768 and ML-DSA-65, which are NIST's recommended defaults. NSA's CNSA 2.0
+requires ML-KEM-1024 for key establishment and ML-DSA-87 for signatures. A
+deployment subject to CNSA 2.0 changes the set, and the manifest carries the set
+so that the verifier can check it.
+
+\textbf{Decide what a component means.} The origin in this book is a string.
+In a deployment it may be a tenant identifier, a device attestation quote, a
+session token or something else, and the choice determines what the binding
+actually asserts.
+
+\textbf{Turn on the ledger.} Replay protection is opt-in, and a deployment
+that does not enable it accepts the same bundle twice. Chapter~\ref{ch:nonce-and-clock}
+explains the trade-off.
+
+\textbf{Close the gaps.} Revocation, a transparency log, and per-component
+signatures are not implemented. Chapter~\ref{ch:not-covered} sets out what each
+would require.
+
+\clearpage
+
+% ---- Glossary -----------------------------------------------------------
+\chapter*{Glossary}
+\addcontentsline{toc}{chapter}{Glossary}
+\markboth{Glossary}{Glossary}
+
+\begin{description}[style=nextline,leftmargin=0pt,labelwidth=0pt,labelsep=0pt,
+  font=\sffamily\bfseries\small,itemsep=3pt,topsep=4pt]
+
+\item[\textbf{Associated data}] Input to an authenticated encryption scheme
+that is authenticated but not encrypted. The protocol places the four component
+digests there.
+
+\item[\textbf{AEAD}] Authenticated encryption with associated data. An
+interface that takes a key, a nonce, a plaintext and associated data, and
+returns a ciphertext and a tag.
+
+\item[\textbf{Attester}] The entity whose state is being described, and
+which produces the evidence. In this protocol, the process that holds the
+sealed payload and the signing key.
+
+\item[\textbf{Attestation}] The production of evidence about a claim about a
+computational entity, in a form a third party can check.
+
+\item[\textbf{Binding}] The property that a set of items cannot be separated
+and recombined without detection. The four-way binding of this book is that the
+software digest, the model digest, the origin and the payload travel as one
+unit.
+
+\item[\textbf{Bundle}] The envelope this protocol produces: a protocol
+version, a manifest, a ciphertext and a signature.
+
+\item[\textbf{Canonicalisation}] Producing a single byte string for an
+object that may have many representations. RFC 8785 defines it for JSON.
+
+\item[\textbf{CBD}] Centred binomial distribution. The noise distribution
+from which the secret polynomials of ML-KEM and ML-DSA are sampled.
+
+\item[\textbf{Collision resistance}] The property that finding two distinct
+inputs with the same hash output is computationally infeasible.
+
+\item[\textbf{CSHAKE}] A sponge-based tweakable hash, used by ML-KEM.
+
+\item[\textbf{DSSE}] The envelope format that pairs a payload with a
+signature over a length-prefixed encoding of the payload and its type.
+
+\item[\textbf{Entropy}] The measure of the uncertainty in a value, and the
+quantitative reason a key derived from public values is not secret.
+
+\item[\textbf{Endorsement}] A third party's statement that a piece of
+evidence should be believed.
+
+\item[\textbf{Evidence}] The artefact that carries a claim.
+
+\item[\textbf{Explicit rejection}] A KEM that returns an error on
+decapsulation with an invalid ciphertext. ML-KEM does not do this; it uses
+implicit rejection.
+
+\item[\textbf{FO transform}] The Fujisaki-Okamoto construction that turns an
+indistinguishability-under-chosen-plaintext encryption scheme into one that is
+secure under chosen-ciphertext attack. ML-KEM applies it.
+
+\item[\textbf{Fiat-Shamir with aborts}] The construction that makes a
+signature scheme secure against a signing oracle, by aborting the signing
+operation rather than releasing a response that would leak the secret key.
+
+\item[\textbf{FIPS}] A Federal Information Processing Standards publication
+from NIST.
+
+\item[\textbf{GCM}] Galois/Counter Mode, the authenticated encryption mode
+of SP 800-38D, built from a block cipher in counter mode and a hash function
+over a field.
+
+\item[\textbf{GHASH}] The universal hash used by GCM over the field
+GF(2^128).
+
+\item[\textbf{HKDF}] The key derivation function of RFC 5869, in two steps:
+extract, then expand.
+
+\item[\textbf{Hybrid scheme}] A construction that combines a classical and a
+post-quantum algorithm so that it is secure if either is.
+
+\item[\textbf{Implicit rejection}] The ML-KEM behaviour of returning a
+pseudorandom key rather than an error when decapsulation fails.
+
+\item[\textbf{in-toto}] The attestation framework whose Statement v1 the
+protocol exports to.
+
+\item[\textbf{Integrity}] The property that a byte string has not changed
+since some point.
+
+\item[\textbf{JCS}] The JSON Canonicalization Scheme of RFC 8785.
+
+\item[\textbf{KEM}] Key encapsulation mechanism. A pair of algorithms by
+which two parties establish a shared secret over a public channel.
+
+\item[\textbf{Key schedule}] The derivation of the protocol's keys from
+inputs. In this protocol it takes the shared secret and the nonce, and nothing
+else.
+
+\item[\textbf{Keyring}] The attester's key material: the recipient's KEM
+encapsulation key and the signer's private key.
+
+\item[\textbf{Length extension}] The weakness of a naive
+$\hash(k \| m)$ construction, in which an adversary can extend a message
+without knowing the key.
+
+\item[\textbf{Manifest}] The signed object in this protocol: the four
+component digests, the algorithms, the context and the payload member.
+
+\item[\textbf{ML-DSA}] The module-lattice digital signature standard of
+FIPS 204, with parameter sets 44, 65 and 87.
+
+\item[\textbf{ML-KEM}] The module-lattice key encapsulation standard of
+FIPS 203, with parameter sets 512, 768 and 1024.
+
+\item[\textbf{Module lattice}] A lattice of vectors over a polynomial ring
+modulo a prime, which is the structure underneath ML-KEM and ML-DSA.
+
+\item[\textbf{Nonce}] A value that is used once, so that encrypting the same
+plaintext twice produces different ciphertexts. In GCM, reusing a nonce under
+the same key is catastrophic.
+
+\item[\textbf{Origin}] The transaction origin: whatever the deployment means
+by the context the request arrived from.
+
+\item[\textbf{PAE}] The pre-authentication encoding of DSSE, which
+length-prefixes the payload type and the payload before they are signed.
+
+\item[\textbf{Prefresh}] A salt or a nonce used to make a value unique to
+one context.
+
+\item[\textbf{Preimage resistance}] The property that finding an input with
+a given hash output is computationally infeasible.
+
+\item[\textbf{Provenance}] The property that an artefact came from a
+particular process. A digest does not carry it.
+
+\item[\textbf{RATS}] The IETF architecture for remote attestation procedures,
+RFC 9334.
+
+\item[\textbf{Reference value}] The value a verifier compares against --- the
+expected digest, the expected identity, the trust anchor. It must be pinned
+outside the bundle being verified.
+
+\item[\textbf{Replay}] The presentation of a bundle that was valid earlier.
+Detected by a nonce ledger.
+
+\item[\textbf{Relying party}] The entity that acts on the result of a
+verification.
+
+\item[\textbf{RGB}] Random bit generator. NIST requires particular
+strengths from it, and the strength used can lower a claimed security
+category.
+
+\item[\textbf{SHA-384}] The hash function used throughout this protocol, with
+a 384-bit output and a 1024-bit block.
+
+\item[\textbf{Signature}] An authentication token computable only by the
+holder of a private key.
+
+\item[\textbf{SLSA}] The supply chain provenance framework whose predicate
+this protocol's export can populate.
+
+\item[\textbf{Subject}] In in-toto, a resource descriptor with a digest. In
+this protocol, one of the four bound components.
+
+\item[\textbf{Trust anchor}] The verifier's starting point: the keys it is
+willing to trust, and the keys it will use.
+
+\item[\textbf{Verifier}] The entity that evaluates evidence against reference
+values and produces a result.
+
+\end{description}
+\clearpage
+
+% ---- Notes and references ----------------------------------------------
+\chapter*{Notes and References}
+\addcontentsline{toc}{chapter}{Notes and References}
+\markboth{Notes and References}{Notes and References}
+
+Every identifier below was verified against a primary record before the
+manuscript was written; the ledger of those checks, with the status code
+observed on each, is published in the source repository under
+\code{research/}. Facts are current as of 11 December 2026.
+
+\subsection*{Standards}
+\begin{enumerate}[leftmargin=2.2em,label=\textcolor{accent}{\ttfamily \arabic*.},itemsep=2pt]
+
+\item National Institute of Standards and Technology. \emph{Module-Lattice-Based
+Key-Encapsulation Mechanism Standard}. FIPS 203. August 2024.
+DOI \code{10.6028/NIST.FIPS.203}.
+
+\item National Institute of Standards and Technology. \emph{Module-Lattice-Based
+Digital Signature Standard}. FIPS 204. August 2024.
+DOI \code{10.6028/NIST.FIPS.204}.
+
+\item National Institute of Standards and Technology. \emph{Stateless Hash-Based
+Digital Signature Standard}. FIPS 205. August 2024.
+DOI \code{10.6028/NIST.FIPS.205}.
+
+\item National Institute of Standards and Technology. \emph{Advanced Encryption
+Standard (AES)}. FIPS 197-upd1. Updated 9 May 2023.
+DOI \code{10.6028/NIST.FIPS.197-upd1}. The 2001 edition is withdrawn.
+
+\item National Institute of Standards and Technology. \emph{Secure Hash
+Standard}. FIPS 180-4, update 1. August 2015.
+DOI \code{10.6028/NIST.FIPS.180-4}.
+
+\item National Institute of Standards and Technology. \emph{Recommendation for
+Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC}. SP 800-38D.
+November 2007. DOI \code{10.6028/NIST.SP.800-38D}.
+
+\item National Institute of Standards and Technology. \emph{Transitioning the
+Use of Cryptographic Algorithms and Key Lengths}. SP 800-131A Rev. 2. March 2019.
+DOI \code{10.6028/NIST.SP.800-131Ar2}.
+
+\item Moody, D., Perlner, R., Regenscheid, A., Robinson, A. and Cooper, D.
+\emph{Transition to Post-Quantum Cryptography Standards}. NIST IR 8547. October
+2026. DOI \code{10.6028/NIST.IR.8547}.
+
+\item National Institute of Standards and Technology. \emph{Status Report on the
+Fourth Round of the NIST PQC Standardization Process}. NIST IR 8545. 2025.
+
+\item National Institute of Standards and Technology. \emph{Status Report on the
+Second Round of the Additional Digital Signature Schemes for the NIST PQC
+Standardization Process}. NIST IR 8610. 2026.
+\end{enumerate}
+
+\subsection*{Specifications}
+\begin{enumerate}[leftmargin=2.2em,label=\textcolor{accent}{\ttfamily \arabic*.},itemsep=2pt,resume]
+
+\item International Engineering Task Force. \emph{Remote ATtestation
+procedureS (RATS) Architecture}. RFC 9334. January 2023.
+
+\item International Engineering Task Force. \emph{JSON Canonicalization Scheme
+(JCS)}. RFC 8785. February 2020.
+
+\item International Engineering Task Force. \emph{HKDF: HMAC-Based Extract-and-
+Expand Key Derivation Function}. RFC 5869. May 2010.
+
+\item International Engineering Task Force. \emph{HMAC: Keyed-Hashing for
+Message Authentication}. RFC 2104. February 1997.
+
+\item International Engineering Task Force. \emph{The Entity Attestation Token
+(EAT)}. RFC 9711. April 2025.
+
+\item International Engineering Task Force. \emph{Terminology for Post-Quantum
+Traditional Hybrid Schemes}. RFC 9794. June 2025.
+
+\item International Engineering Task Force. \emph{Post-Quantum Traditional
+Hybrid Key Agreement Mechanisms for TLS 1.3}. RFC 10024. August 2026.
+
+\item International Engineering Task Force. \emph{Hybrid Key Exchange in TLS
+1.3}. RFC 9954. July 2026.
+
+\item International Engineering Task Force. \emph{Internet X.509 Public Key
+Infrastructure --- Algorithm Identifiers for ML-KEM}. RFC 9935. March 2026.
+
+\item International Engineering Task Force. \emph{Composite ML-DSA for Use in
+X.509 PKI}. RFC 10073. November 2026.
+
+\item International Engineering Task Force. \emph{COSE: Object Signing and
+Encryption}. RFC 9052. February 2022.
+
+\item International Engineering Task Force. \emph{Certificate Transparency}. RFC
+6962. June 2013.
+
+\item in-toto. \emph{in-toto Attestation Framework Specification}, version
+1.2.0. 18 March 2026. \code{spec/v1/statement.md}.
+
+\item secure-systems-lab. \emph{DSSE Envelope}, version 1.0.2. 10 May 2024.
+
+\item SLSA. \emph{SLSA Specification}, version 1.2. Predicate type
+\code{https://slsa.dev/provenance/v1}.
+\end{enumerate}
+
+\subsection*{Policy}
+\begin{enumerate}[leftmargin=2.2em,label=\textcolor{accent}{\ttfamily \arabic*.},itemsep=2pt,resume]
+
+\item The President. \emph{Executive Order 14412}. 22 June 2026. 91 FR 38483,
+25 June 2026. Federal Register document 2026-12909.
+
+\item Office of Management and Budget. \emph{Memorandum M-26-15, Execution of
+the Migration to Post-Quantum Cryptography}. 24 June 2026.
+
+\item National Security Agency. \emph{Commercial National Security Algorithm
+Suite 2.0}. Cybersecurity Collaboration Space, PP-22-1338, September 2022;
+FAQ version 2.2, October 2026.
+
+\item Cybersecurity and Infrastructure Security Agency, National Security
+Agency and National Institute of Standards and Technology. \emph{Quantum-
+Readiness: Migration to Post-Quantum Cryptography}. 21 August 2023.
+
+\item National Cyber Security Centre. \emph{Timelines for migration to
+post-quantum cryptography}. 20 March 2025, modified 3 August 2026.
+\end{enumerate}
+
+\subsection*{Literature}
+\begin{enumerate}[leftmargin=2.2em,label=\textcolor{accent}{\ttfamily \arabic*.},itemsep=2pt,resume]
+
+\item Shor, P. \emph{Algorithms for quantum computation: discrete logarithms and
+factoring}. Proceedings of the 35th Annual Symposium on the Foundations of
+Computer Science, 124--134. 1994. DOI \code{10.1109/SFCS.1994.365700}.
+
+\item Grover, L. \emph{A fast quantum mechanical algorithm for database
+search}. Proceedings of the 38th Annual ACM Symposium on Theory of Computing,
+212--219. 1996. DOI \code{10.1145/237814.237866}.
+
+\item Mosca, D. \emph{On the hardness of computing and the cryptography of
+quantum}. IACR Cryptology ePrint Archive, report 2015/1075. 2015.
+
+\item Bernstein, D. J. and Lange, T. \emph{Post-quantum cryptography}.
+\emph{Nature} 549(7671), 188--194. 2017.
+DOI \code{10.1038/nature23461}.
+
+\item Kelsey, J. and Schneier, B. \emph{Second preimages for $n$-bit hashes
+for much less than $2^n$ work}. Advances in Cryptology --- EUROCRYPT 2005,
+474--490. DOI \code{10.1007/11426639_28}.
+
+\item Bertoni, G., Daemen, J., Peeters, M. and Van Assche, G. \emph{Cryptographic
+sponge functions}. IEEE Transactions on Information Theory, 2008.
+DOI \code{10.1007/978-3-540-78967-3_11}.
+
+\item Baradziej, K. and others. On the harvest-now-decrypt-later problem.
+2026. DOI \code{10.1007/s44196-026-01526-2}.
+
+\item Federal Reserve Bank of New York. On the harvest-now-decrypt-later
+problem. FEDS 2025-093. DOI \code{10.17016/FEDS.2025.093}.
+
+\item Sokolov, A. \emph{Hardware-rooted attestation for AI-agent evidence:
+composing IETF RATS with action evidence packages}. arXiv:2608.00801, 1 August
+2026.
+
+\item in-toto. \emph{in-toto: providing farm-to-table guarantees for bits and
+bytes}. 29th USENIX Security Symposium, 1393--1410. 2019.
+
+\item Newman, Z. and others. \emph{Sigstore: signing and transparency for
+packages and container images}. ACM CCS 2022, 2353--2367.
+\end{enumerate}
+
+\clearpage
+
+% ---- Further reading ----------------------------------------------------
+\chapter*{Further Reading}
+\addcontentsline{toc}{chapter}{Further Reading}
+\markboth{Further Reading}{Further Reading}
+
+\textbf{The standards themselves.} FIPS 203 and FIPS 204 are short and
+readable, and Chapter~\ref{ch:mlkem} and Chapter~\ref{ch:mldsa} are
+digests of them rather than substitutes for them. The errata published against
+both standards are part of the standard: two of them change printed constants,
+and one of them changes the order of the terms in the ML-DSA commitment hash.
+
+\textbf{The cryptographic foundations.} RFC 5869 for the key derivation,
+RFC 2104 for the MAC, RFC 8785 for the canonicalisation, and SP 800-38D for the
+AEAD. Each is short, and each is the kind of document that is better read than
+consulted.
+
+\textbf{The architecture.} RFC 9334 for the vocabulary of attestation, and
+RFC 9711 for the entity attestation token. A reader who wants to place this
+protocol in the larger landscape of remote attestation should read the
+architecture before the token.
+
+\textbf{Supply chain and provenance.} The SLSA specification for how
+provenance is expressed, and the in-toto attestation framework for how a
+provenance claim is transported and verified.
+
+\textbf{The attacks.} The literature on the double-hashing fallacy is small
+and scattered. The most useful single piece is Kelsey and Schneier's analysis of
+second preimages, because it shows what a second hash layer does and does not
+buy; the second most useful is the note on salting and on the length-extension
+weakness in SP 800-107.
+
+\clearpage
+
+% ---- Index --------------------------------------------------------------
+\printindex
+
+% ---- Acknowledgments ----------------------------------------------------
+\chapter*{Acknowledgments}
+\addcontentsline{toc}{chapter}{Acknowledgments}
+\markboth{Acknowledgments}{Acknowledgments}
+
+This book began as a question asked of a design, and the design's author
+supplied the correction before the question was finished being asked. The
+question was whether four hashes and a salt could bind four artefacts together
+into one verifiable unit. The answer was that they could not, and that the
+correction was a relocation rather than a redesign: the digests belong in the
+associated data, where public values are authenticated without being treated
+as secrets.
+
+The standards this book implements were written by people who had spent years
+arguing about what the right primitive was. NIST's post-quantum cryptography
+project, in particular, spent nine years from a call for proposals to three
+published standards and then published two more since, and the errata published
+against those standards are evidence of the care.
+
+The verification method owes more to the discipline of the adversarial review
+than to any elegance in the protocol. Sixteen findings, three of them serious,
+were the most valuable part of the work, because a protocol that has not been
+broken by someone who wanted to break it is a protocol whose properties are
+still guesses.
+
+\clearpage
+
+% ---- About the author ----------------------------------------------------
+\chapter*{About the Author}
+\addcontentsline{toc}{chapter}{About the Author}
+\markboth{About the Author}{About the Author}
+
+Gerald Enrique Nelson Mc Kenzie is the author of this book and the designer of
+the reference implementation it specifies. He writes about cryptography,
+artificial intelligence systems, and the infrastructure that connects them, and
+he publishes the code with the books.
+
+\clearpage
+
+% ---- Colophon ------------------------------------------------------------
+\chapter*{Colophon}
+\addcontentsline{toc}{chapter}{Colophon}
+\markboth{Colophon}{Colophon}
+
+\noindent
+\begin{tabularx}{\textwidth}{@{}P{1.5in} X@{}}
+\toprule
+Author & \bookAuthor \\
+Publisher & \bookImprint \\
+Edition & \bookEdition \\
+DOI & \bookDOI \\
+Licence & \bookLicense \\
+Source code & \texttt{\bookRepository} \\
+Subject headings & Computer security; Cryptography; Post-quantum cryptography;
+Attestation; Authenticated encryption; Software provenance; Model provenance
+\\
+Extent & \bookPages\ numbered pages, \bookWords\ words \\
+Errata & None at the time of publication; corrections are recorded in the
+source repository \\
+\bottomrule
+\end{tabularx}
+
+\vfill
+\noindent{\color{txtdim}
+Set in Outfit and DejaVu Sans Mono, with Fira Math for the mathematics.
+Typeset with XeLaTeX. The cover is a screen-print drawn for this edition.\par}
+\vspace{10pt}
+\noindent{\color{txtdim}
+Signed by the author, Tico Internet LLC, \bookFactsDate.\par}

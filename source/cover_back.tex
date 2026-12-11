@@ -1,0 +1,86 @@
+% =====================================================================
+%  Back cover — Quantum-Bound Attestation
+%  Typeset standalone at the 6 x 9 in trim, full bleed.
+%  Vertical positions are measured in inches from the foot of the page.
+% =====================================================================
+\documentclass{article}
+\usepackage[paperwidth=6in,paperheight=9in,margin=0pt]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{microtype}
+
+\setmainfont[
+  UprightFont={Outfit Regular}, BoldFont={Outfit Bold},
+  ItalicFont={Outfit Regular}, ItalicFeatures={FakeSlant=0.20},
+  BoldItalicFont={Outfit Bold}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]{Outfit}
+\setsansfont[
+  UprightFont={Outfit Regular}, BoldFont={Outfit Bold},
+  ItalicFont={Outfit Regular}, ItalicFeatures={FakeSlant=0.20},
+  BoldItalicFont={Outfit Bold}, BoldItalicFeatures={FakeSlant=0.20},
+  Ligatures={TeX}]{Outfit}
+\setmonofont[
+  UprightFont={DejaVu Sans Mono}, BoldFont={DejaVu Sans Mono Bold},
+  Ligatures={TeX}]{DejaVu Sans Mono}
+
+\definecolor{ground}{HTML}{0C1016}
+
+% ---- Standing identity, shared with the book and the front cover --------
+\input{identity.tex}
+\definecolor{ink}{HTML}{E6EBEF}
+\definecolor{inkdim}{HTML}{8B9BA7}
+\definecolor{accent}{HTML}{E0A458}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+\begin{tikzpicture}[remember picture,overlay]
+  % ---- the plate, full bleed ---------------------------------------------
+  \node[anchor=south west,inner sep=0] at (current page.south west)
+    {\includegraphics[width=\paperwidth,height=\paperheight]{../figures/cover_back_art.png}};
+
+  % ---- title --------------------------------------------------------------
+  \node[anchor=south west,inner sep=0,text=accent] at ([xshift=0.90in,yshift=8.64in]current page.south west)
+    {\fontsize{7.4}{8.8}\selectfont\sffamily
+     \addfontfeatures{LetterSpace=22}QUANTUM-BOUND ATTESTATION};
+
+  \fill[accent] ([xshift=0.90in,yshift=8.44in]current page.south west)
+         rectangle ([xshift=2.88in,yshift=8.465in]current page.south west);
+
+  % ---- the blurb -----------------------------------------------------------
+  \node[anchor=north west,inner sep=0,text=ink,align=justify,
+        text width=4.32in] at ([xshift=0.90in,yshift=8.22in]current page.south west)
+    {\fontsize{9.0}{12.4}\selectfont\sffamily
+     A signed software artefact, a signed model, a transaction origin and an
+     encrypted payload have to travel together, or none of them means
+     anything. This book specifies the protocol that binds them: ML-KEM-768
+     for the key, ML-DSA-65 for the signature, AES-256-GCM for the data, and
+     the four digests in the associated data where they belong.
+
+     It also settles the argument the scheme starts with. Hashing the hashes
+     buys neither secrecy nor authenticity: the digests are public, and the
+     key has to come from the key exchange. What the digests do buy is
+     binding --- and binding is a property you can state, prove, and attack.
+     Sixteen findings from an adversarial review of the reference
+     implementation are in Part~V, with the corrections that closed them.
+
+     For the engineers who build the pipeline, and for the people who have
+     to sign off on it.};
+
+  % ---- credits -------------------------------------------------------------
+  \fill[accent] ([xshift=0.90in,yshift=1.20in]current page.south west)
+         rectangle ([xshift=1.48in,yshift=1.225in]current page.south west);
+
+  \node[anchor=south west,inner sep=0,text=ink] at ([xshift=0.90in,yshift=0.86in]current page.south west)
+    {\fontsize{11.6}{13.4}\selectfont\sffamily\bfseries GERALD ENRIQUE NELSON MC KENZIE};
+
+  \node[anchor=south west,inner sep=0,text=inkdim,align=left] at ([xshift=0.90in,yshift=0.42in]current page.south west)
+    {\fontsize{8.2}{11.0}\selectfont\sffamily
+     \bookImprint\enspace\textperiodcentered\enspace \bookEdition\\
+     \bookLicense\enspace\textperiodcentered\enspace DOI \bookDOI};
+\end{tikzpicture}
+\null
+\end{document}

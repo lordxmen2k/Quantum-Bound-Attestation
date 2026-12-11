@@ -1,0 +1,138 @@
+% =====================================================================
+%  Chapter 3
+% =====================================================================
+\chapter{The Attester, the Verifier, and the Relying Party}
+\label{ch:roles}
+
+RFC 9334 separates three roles, and a protocol that confuses them acquires
+subtle failures. This chapter states the three roles in the terms that RFC 9334
+uses, and then says what each one needs from the protocol this book specifies.
+
+\emph{The attester} is the entity whose state is being described. It produces
+evidence. In the deployments this book is about, the attester is the process
+that holds the sealed payload and the signing key.
+
+\emph{The verifier} is the entity that evaluates the evidence against a
+reference value and produces a result. The verifier holds public keys and
+reference values. It does not hold the signing private key, and a design in
+which it does has turned the verifier into a second attester, which changes
+what the signature means.
+
+\emph{The relying party} is the entity that consumes the result and takes an
+action. The relying party may be the verifier itself, but the separation
+matters because the verifier's job is to evaluate and the relying party's job
+is to decide, and the decision is often the thing that carries legal or
+financial weight.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_roles.pdf}
+\caption{The three roles. The attester produces evidence; the verifier
+evaluates it against reference values and produces a result; the relying party
+acts on the result.}
+\label{fig:roles}
+\end{figure}
+
+\section{What the verifier actually does}
+\label{sec:verifier-job}
+
+A verifier's procedure has four steps, and it is worth naming them because each
+one is a place where a protocol can be made to fail open.
+
+First, the verifier \emph{establishes a reference value} for the thing being
+verified: the expected software digest, the expected model digest, the expected
+origin, and the trust anchor for the signature. Reference values are the hard
+part. A verifier that will accept any software digest is not verifying the
+software. The reference values come from somewhere --- a configuration file, a
+policy engine, a registry --- and where they come from is a deployment question
+that no amount of cryptography answers.
+
+Second, the verifier \emph{evaluates the evidence}: it checks the signature
+against the trust anchor, checks that the signed manifest contains the expected
+digests, checks freshness, and checks that the ciphertext opens under the key it
+established.
+
+Third, the verifier \emph{produces a result}, which is a statement of the form
+\emph{the evidence supports the claim, and the claim matches the reference
+values}. The result is not a boolean in most careful designs; it is a set of
+assertions, so that a relying party can act on the ones that matter to it.
+
+Fourth, the verifier \emph{records what it did}, for audit. A verifier that
+cannot show its work cannot be asked to justify its result, and the audit trail
+is what makes a compromise of the verifier detectable after the fact.
+
+\section{Where the reference values come from}
+\label{sec:reference-values}
+
+The reference values are the point at which a cryptographic protocol meets an
+organisation's actual beliefs, and they are worth treating as such.
+
+The software reference value is the digest of the build that passed review.
+The model reference value is the digest of the model that passed evaluation.
+The origin reference value is whatever the deployment's identity system says
+about the tenant. The trust anchor is the public key under which the manifest
+was signed, or the chain that leads to one.
+
+Two properties are wanted of every reference value: it must be \emph{pinned}
+outside the bundle being verified, and it must be \emph{fresh}. A reference
+value that is fetched from the same place as the bundle is not a reference
+value. This is the failure that the adversarial review of this book's
+implementation found in a related form, and Chapter~\ref{ch:oracle} describes
+it: a component that can be checked but need not be checked is a component that
+will eventually not be checked.
+
+\section{Why the verifier must not hold the signing key}
+\label{sec:verifier-no-private-key}
+
+There is a design in which the verifier holds the signing private key, and it
+appears in systems where the same component both issues and checks
+attestations. It is convenient, and it destroys the meaning of the signature.
+
+The reason is that a signature under a key that the verifier also holds proves
+nothing about who produced the bundle: the verifier could have produced it
+itself. Any claim of the form \emph{the holder of this key produced this
+bundle} becomes vacuous. Worse, the verification key becomes a signing key, so
+every other party that trusts the same key --- and the trust anchor is usually
+shared --- is trusting a key that is in the verifier's possession.
+
+The correct arrangement is the boring one. The attester holds the signing
+private key and the sealed payload's encryption capability. The verifier holds
+the public key, the reference values, and the decapsulation key that the KEM
+protocol produced. The verifier's output is a result, and the result is
+attributable to the attester because the attester is the only party that could
+have produced the bundle.
+
+\section{What each role needs from this protocol}
+\label{sec:role-requirements}
+
+For the attester, the protocol needs three things: that sealing is a single
+local operation with no round trips, that the four digests are gathered
+locally, and that the manifest that is signed is the same manifest the
+verifier will reconstruct byte for byte. The last of these is the reason the
+manifest has a canonical form, and it is why the canonicalisation is part of
+the protocol rather than a convenience.
+
+For the verifier, the protocol needs that reconstruction is deterministic, that
+the reconstruction happens \emph{before} any state is recorded, and that the
+result of a failure is a failure. The last of these is not a detail. A
+verification procedure that records \emph{attempted} nonces before it has
+established that the bundle is valid allows an adversary to burn a legitimate
+verifier's nonces by presenting garbage, and the reference implementation in
+Part~VII had this bug and had it fixed.
+
+For the relying party, the protocol needs that the result is precise: which
+components matched which reference values, and what the manifest said about
+each of them.
+
+\begin{keytakeaways}
+\item The attester produces evidence, the verifier evaluates it, the relying
+party acts on the result. The verifier must not hold the signing private key,
+or the signature stops attributing anything.
+\item Verification has four steps --- establish reference values, evaluate
+evidence, produce a result, record what was done --- and the first is the one
+that no cryptography can supply.
+\item Reference values must be pinned outside the bundle and must be fresh. A
+reference value fetched from the bundle's own origin is not a reference value.
+\item A verification procedure that records state before it has decided
+anything can be made to fail by presenting garbage.
+\end{keytakeaways}

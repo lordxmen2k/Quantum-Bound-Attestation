@@ -1,0 +1,10 @@
+\documentclass[11pt,twoside,openany]{book}
+\input{preamble}
+\begin{document}
+\pagestyle{fancy}
+\let\origincludegraphics\includegraphics
+\renewcommand{\includegraphics}[2][]{\origincludegraphics[#1]{../figures/cover_front.pdf}}
+\input{chapters/ch09}
+\input{chapters/ch10}
+\input{chapters/ch11}
+\end{document}

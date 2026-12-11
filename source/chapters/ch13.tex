@@ -1,0 +1,313 @@
+
+\chapter{ML-KEM: Parameters, Sizes, and the K-PKE Core}
+\label{ch:mlkem}
+
+\section{The Three Parameter Sets}
+
+FIPS 203 fixes two constants for every parameter set and lets five variables move. The
+constants are the degree $n = 256$ and the modulus $q = 3329$; the ring in which
+everything lives is $R_q = \ZZ_q[X]/(X^{256}+1)$. The five variables are the module
+rank $k$, the two noise parameters $\eta_1$ and $\eta_2$, and the two
+compression parameters $d_u$ and $d_v$. FIPS 203, Table 2, gives the approved
+values, together with the strength required of the random bit generator that supplies the
+seeds.
+
+\begin{table}[H]
+\centering
+\caption{FIPS 203, Table 2: the approved ML-KEM parameter sets.}
+\label{tab:mlkem-parameters}
+\small
+\begin{tabularx}{\textwidth}{@{}P{1.05in} P{0.99in} P{0.99in} P{0.99in}@{}}
+\toprule
+Parameter & ML-KEM-512 & ML-KEM-768 & ML-KEM-1024 \\
+\midrule
+\hyphenpenalty=10000 $n$ & 256 & 256 & 256 \\
+\hyphenpenalty=10000 $q$ & 3329 & 3329 & 3329 \\
+\hyphenpenalty=10000 $k$ & 2 & 3 & 4 \\
+\hyphenpenalty=10000 $\eta_1$ & 3 & 2 & 2 \\
+\hyphenpenalty=10000 $\eta_2$ & 2 & 2 & 2 \\
+\hyphenpenalty=10000 $d_u$ & 10 & 10 & 11 \\
+\hyphenpenalty=10000 $d_v$ & 4 & 4 & 5 \\
+\hyphenpenalty=10000 required RBG strength (bits) & 128 & 192 & 256 \\
+\hyphenpenalty=10000 security category & 1 & 3 & 5 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Three details in that table repay attention. ML-KEM-512 uses $\eta_1 = 3$ while the
+other two use $2$; the larger noise being paired with the smaller matrix. Only ML-KEM-1024 changes
+the compression parameters, to $d_u = 11$ and $d_v = 5$. The generator
+requirement is not advisory: the random bit generator shall have a security strength of at
+least 128 bits for ML-KEM-512, at least 192 bits for ML-KEM-768 and at least 256 bits for
+ML-KEM-1024 (FIPS 203, Section 3.3).
+
+The security categories come from the five-step scale that NIST IR 8547, Table 1, sets
+out, in which category 1 is the strength of a key search on a block cipher with a 128-bit
+key, category 3 that of a 192-bit key, and category 5 that of a 256-bit key. FIPS 203,
+Section 8, states the claims in its own words: ML-KEM-512 is claimed to be in security
+category 1, ML-KEM-768 is claimed to be in category 3, and ML-KEM-1024 is claimed to be in
+category 5. The same section gives the practical recommendation: NIST recommends using
+ML-KEM-768 as the default parameter set, because it provides a large security margin at a
+reasonable performance cost. It also notes that the strongest parameter set should be used
+when cryptographic protections are first established, since moving later is expensive.
+
+\section{Sizes, and Where They Come From}
+
+\begin{table}[H]
+\centering
+\caption{FIPS 203, Table 3: the size in bytes of each ML-KEM artefact.}
+\label{tab:mlkem-sizes}
+\small
+\begin{tabularx}{\textwidth}{@{}P{1.05in} P{0.99in} P{0.99in} P{0.99in}@{}}
+\toprule
+Artefact & ML-KEM-512 & ML-KEM-768 & ML-KEM-1024 \\
+\midrule
+\hyphenpenalty=10000 encapsulation key & 800 & 1184 & 1568 \\
+\hyphenpenalty=10000 decapsulation key & 1632 & 2400 & 3168 \\
+\hyphenpenalty=10000 ciphertext & 768 & 1088 & 1568 \\
+\hyphenpenalty=10000 shared secret key & 32 & 32 & 32 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_mlkem_parameters.pdf}
+\caption{The three ML-KEM parameter sets, with their dimensions, noise parameters, compression parameters and the size of each artefact in bytes.}
+\label{fig:mlkem-parameters}
+\end{figure}
+
+Every one of the numbers in \tabref{tab:mlkem-sizes} is derived from two formulas, and an implementer who knows the
+formulas needs no table. The encapsulation key is $384k + 32$ bytes: $k$
+polynomials of 256 coefficients each, encoded with 12 bits per coefficient
+($256 \times 12 / 8 = 384$ bytes each), followed by the 32-byte seed $\rho$
+from which the public matrix is regenerated. The decapsulation key is
+$768k + 96$ bytes: the $384k$-byte decryption key, the whole encapsulation key
+($384k + 32$), a 32-byte hash of the encapsulation key, and the 32-byte value
+$z$ used for implicit rejection. The ciphertext is $32(d_u k + d_v)$ bytes:
+$k$ polynomials compressed to $d_u$ bits per coefficient, and one polynomial
+compressed to $d_v$ bits per coefficient.
+
+The shared secret is 32 bytes in all three parameter sets. FIPS 203 fixes that size in
+Table 3, and Section 3.2 requires that ML-KEM.Encaps and ML-KEM.Decaps each output a
+256-bit value. The standard contains no separate sentence stating that the shared secret
+is 32 bytes; the two statements together are what fix it, and an implementation that
+returns a different length is not conformant.
+
+\section{The Ring and Its Negacyclic Multiplication}
+
+An element of $R_q$ is a polynomial
+$f = f_0 + f_1 X + \dots + f_{255}X^{255}$ with coefficients in
+$\ZZ_q$, and two such polynomials are added coefficientwise. Multiplication is
+performed modulo $X^{256}+1$, and that single relation is what gives the ring its
+character. In the quotient, $X^{256} = -1$, so any term of degree 256 or more is
+reduced by replacing $X^{256}$ with $-1$: a term of degree 256 becomes a
+constant, a term of degree 257 becomes a multiple of $-X$, and so on.
+
+The rule is usually called negacyclic multiplication, and its consequence is visible in
+every product. Written out, the coefficient of $X^i$ in the product of two
+polynomials is
+
+\begin{equation}
+  (f \circ g)[i] = \sum_{j=0}^{255} f[j] \, g[(i-j) \bmod 256] \,
+  (-1)^{\lfloor (i-j)/256 \rfloor} \pmod q .
+\end{equation}
+
+The factor $(-1)^{\lfloor (i-j)/256 \rfloor}$ is the sign on the wrap-around term:
+it is negative precisely when the second index has to wrap around the end of the
+polynomial. A small example shows the shape of the thing. In a ring of degree four,
+$(X + X^2)(X + X^3) = X^2 + X^3 + X^4 + X^5$, and reducing with
+$X^4 = -1$ and $X^5 = -X$ gives
+$-1 - X + X^2 + X^3$.
+
+Equation (4.10) is the algebraic meaning of that reduction, and FIPS 203 does not print
+it. Section 2.4.5 states that multiplication in $R_q$ will not be used, for reasons
+of efficiency, and the standard's normative route is the number-theoretic transform
+described in the next chapter. The formula above is therefore a derived definition, given
+here so that the transform can be checked against it.
+
+\section{Keys and Ciphertexts in Algebra}
+
+The encryption key of the component scheme is a pair. The first element is the matrix
+$\mathbf{A} \in R_q^{k \times k}$, which is not stored at all but regenerated from
+the seed $\rho$ whenever it is needed. The second is the vector
+$\mathbf{t} = \mathbf{A}\mathbf{s} + \mathbf{e}$, where $\mathbf{s}$ is
+the secret vector and $\mathbf{e}$ is a small error vector. The pair
+$(\mathbf{A}, \mathbf{t})$ is a system of noisy linear equations in the unknown
+$\mathbf{s}$: the matrix supplies the coefficients and the vector supplies the
+right-hand sides. The encryption key is stored as
+$\byt_{12}(\hat{\mathbf{t}}) \| \rho$, and the decryption key as
+$\byt_{12}(\hat{\mathbf{s}})$, where the hat denotes the number-theoretic
+transform representation and $\|$ denotes concatenation.
+
+Encryption turns this into a second, shorter system. A fresh vector
+$\mathbf{y}$, sampled from the same noise distribution, is combined with the public
+matrix to produce a new equation, and the message is hidden in its constant term:
+
+\begin{equation}
+  \mathbf{u} = \mathbf{A}^{\mathsf{T}} \mathbf{y} + \mathbf{e}_1,
+  \qquad
+  \mathbf{v} = \mathbf{t}^{\mathsf{T}} \mathbf{y} + \mathbf{e}_2 + \mu .
+\end{equation}
+
+Here $\mathbf{e}_1$ and $\mathbf{e}_2$ are further small errors and
+$\mu = \operatorname{Decompress}_1(\bytdec_1(m))$ is the message, one bit per coefficient,
+encoded as the polynomials $0$ or $1665$. The ciphertext is the pair
+$(\mathbf{u}, \mathbf{v})$.
+
+Decryption subtracts the true constant term from the received one:
+
+\begin{equation}
+  \mathbf{w} = \mathbf{v} - \mathbf{s}^{\mathsf{T}} \mathbf{u}
+   = \mu + \mathbf{e}_2 + \mathbf{s}^{\mathsf{T}}\mathbf{e}_1
+     + \mathbf{e}^{\mathsf{T}}\mathbf{y} \pmod q .
+\end{equation}
+
+Everything after $\mu$ is noise, and the noise is small compared with the distance
+between the two encodings of a bit. The recovered message is
+$m = \byt_1(\operatorname{Compress}_1(\mathbf{w}))$. Compression to a single bit per
+coefficient is what discards that noise: the value 1665 rounds to 1 and the value 0 rounds
+to 0, while anything in between rounds to whichever of the two is nearer.
+
+\section{The Noise: Sampling the Centred Binomial Distribution}
+
+The noise vectors are not drawn from a Gaussian and they are not drawn from a uniform
+distribution. They are drawn from the centred binomial distribution with parameter
+$\eta$, where $\eta$ is 2 or 3: a coefficient is the difference of two
+independent sums of $\eta$ fair bits, so it takes the values
+$-\eta$, $-\eta+1$, ..., $\eta$ with the binomial probabilities, and
+$0$ is its most likely value.
+
+Algorithm 8 of FIPS 203 is the whole procedure, and it is worth reading line by line
+because it converts bits into a sample without a rejection loop and without any
+floating-point arithmetic. The input is a byte array of $64\eta$ bytes. The bytes
+are expanded to a bit array, and then for each of the 256 coefficients two sums of
+$\eta$ bits are taken: the first from the bits at positions
+$2i\eta$, ..., $2i\eta+\eta-1$, and the second from the bits at positions
+$2i\eta+\eta$, ..., $2i\eta+2\eta-1$. The coefficient is the difference of
+the two sums, reduced modulo $q$. The arithmetic works out exactly: 256 coefficients
+at $2\eta$ bits each consume $512\eta$ bits, which is $64\eta$ bytes.
+
+Two details catch the unwary. The coefficient is stored as the residue of
+$x-y$ modulo 3329, so a coefficient of $-1$ appears as 3328 and a coefficient
+of $-2$ as 3327; an implementation that forgets the reduction produces negative
+integers and wrong ciphertexts. And the parameter is used twice: $\eta_1$ governs
+the secret $\mathbf{s}$, the key error $\mathbf{e}$ and the ephemeral vector
+$\mathbf{y}$, while $\eta_2$ governs the two ciphertext errors.
+
+\section{Compression, and the Rule About Rational Numbers}
+
+FIPS 203, equations (4.7) and (4.8), defines two functions for $d < 12$:
+
+\begin{equation}
+  \operatorname{Compress}_d : \ZZ_q \to \ZZ_{2^d},
+  \qquad x \mapsto \operatorname{round}\!\left(\tfrac{2^d}{q}\,x\right) \bmod 2^d,
+\end{equation}
+
+\begin{equation}
+  \operatorname{Decompress}_d : \ZZ_{2^d} \to \ZZ_q,
+  \qquad y \mapsto \operatorname{round}\!\left(\tfrac{q}{2^d}\,y\right).
+\end{equation}
+
+The standard prints the rounding with its nearest-integer bracket, which rounds a
+half-integer up; the operation is written here with an explicit function name so that no
+reader can mistake it for a floor or a ceiling. Plain-text extractions of FIPS 203 flatten
+that bracket to a ceiling sign, and the difference is not cosmetic: with a ceiling the
+identity below fails, and the two conventions do not interoperate.
+
+\begin{deeper}{The rule about rational numbers}
+FIPS 203, Section 4.2.1, states that division and rounding in these two functions are
+performed in the set of rational numbers, and that floating-point computations shall not
+be used. The reason is not stylistic. The quantity $(2^d/q)\,x$ is a rational
+number that is very often not an integer, and the rounding must be exact and identical on
+every platform. A floating-point division can land on either side of a half-way point
+depending on the rounding mode of the processor, and the result would then depend on the
+machine rather than on the standard. The same prohibition appears again in Section 3.3,
+which forbids floating-point arithmetic anywhere in an implementation of ML-KEM.
+\end{deeper}
+
+Two properties follow. The first is that decompression followed by compression returns the
+input: $\operatorname{Compress}_d(\operatorname{Decompress}_d(y)) = y$ for every $y \in \ZZ_{2^d}$ and
+every $d < 12$. This holds because $q > 2^d$ for every $d$ used here, so
+each compressed value corresponds to exactly one value of $y$. The second is that
+compression followed by decompression does not change the value by much, which is what
+makes the noise in $\mathbf{w}$ tolerable.
+
+The numbers are easy to check. With $d = 4$,
+$\operatorname{Decompress}_4(1) = \operatorname{round}(3329/16) = 208$ and
+$\operatorname{Compress}_4(208) = \operatorname{round}(16 \cdot 208/3329) = 1$, which is the
+identity in miniature. With $d = 10$,
+$\operatorname{Decompress}_{10}(512) = \operatorname{round}(3329/2) = 1665$, the largest
+possible value of a compressed half of the modulus; that single fact is what makes the
+ciphertext malleable, and the next chapter returns to it.
+
+\section{A Ciphertext, Computed by Hand}
+
+The whole of K-PKE can be worked through on paper. To keep the arithmetic visible, the
+example below replaces the degree 256 by a degree 4, with the same modulus
+$q = 3329$, the same rank $k = 2$, and the same parameters
+$\eta_1 = 3$, $\eta_2 = 2$, $d_u = 10$, $d_v = 4$. Every step is
+the step of the standard, with shorter polynomials.
+
+Take the public matrix and the secret to be
+
+\begin{equation}
+  \mathbf{A} = \begin{pmatrix} 1+X & X^2 \\ X+X^2 & 1 \end{pmatrix},
+  \qquad
+  \mathbf{s} = \begin{pmatrix} 1+2X \\ X+2X^2 \end{pmatrix},
+  \qquad
+  \mathbf{e} = \begin{pmatrix} 1 \\ X^2 \end{pmatrix}.
+\end{equation}
+
+The public vector $\mathbf{t} = \mathbf{A}\mathbf{s} + \mathbf{e}$ follows. The
+first entry is $(1+X)(1+2X) + X^2(X+2X^2) + 1$, that is
+$(1+3X+2X^2) + (X^3 - 2) + 1$, which reduces to $3X + 2X^2 + X^3$. The
+second is $(X+X^2)(1+2X) + (X+2X^2) + X^2 = (X+3X^2+2X^3) + X + 3X^2$, which
+reduces to $2X + 6X^2 + 2X^3$.
+
+For encryption, take $\mathbf{y} = (1+X^2, \, X+X^3)^{\mathsf{T}}$,
+$\mathbf{e}_1 = (1, \, X^3)^{\mathsf{T}}$, $\mathbf{e}_2 = X$ and a
+message whose first bit is 1, so that $\mu = (1665, 0, 0, 0)$. Then
+
+\begin{equation}
+  \mathbf{u} = \mathbf{A}^{\mathsf{T}}\mathbf{y} + \mathbf{e}_1
+   = (1, 0, 2, 2)^{\mathsf{T}},
+  \qquad
+  \mathbf{v} = \mathbf{t}^{\mathsf{T}}\mathbf{y} + \mathbf{e}_2 + \mu
+   = (1659, 3326, 2, 10)^{\mathsf{T}} .
+\end{equation}
+
+The coefficients 3326 and 3327 that appear above are the residues of negative numbers:
+$-3$ is stored as 3326 and $-2$ as 3327. Decryption then gives
+$\mathbf{s}^{\mathsf{T}}\mathbf{u} = (3322, 3326, 1, 9)^{\mathsf{T}}$ and
+$\mathbf{w} = \mathbf{v} - \mathbf{s}^{\mathsf{T}}\mathbf{u} = (1666, 0, 1,
+1)^{\mathsf{T}}$. Compressing to one bit per coefficient returns
+$(1, 0, 0, 0)$, which is the original message. The value 1666 is the encoded 1
+disturbed by the noise, which is small; the bit survives because it is recovered by
+rounding to the nearest of two values that are half the modulus apart.
+
+Back in the real scheme the arithmetic is the same and the arrays are longer. The
+ciphertext that leaves the machine is 320 bytes of compressed $\mathbf{u}$ followed
+by 128 bytes of compressed $\mathbf{v}$ for ML-KEM-512, 1088 bytes in total, which
+is the number in Table 3.
+
+\begin{keytakeaways}
+\item The three parameter sets share $n = 256$ and $q = 3329$, and differ in
+$k$, $\eta_1$, $d_u$ and $d_v$. The random bit generator shall have
+128, 192 and 256 bits of strength respectively, and NIST recommends ML-KEM-768 as the
+default.
+\item Every size in Table 3 follows from two formulas: the encapsulation key is
+$384k+32$ bytes, the decapsulation key $768k+96$, and the ciphertext
+$32(d_u k + d_v)$. The shared secret is 32 bytes in all three sets.
+\item Multiplication in $R_q$ is negacyclic because $X^{256} = -1$; the
+wrap-around term of a product carries a minus sign.
+\item The public key is a system of noisy linear equations, $\mathbf{t} =
+\mathbf{A}\mathbf{s} + \mathbf{e}$, and the ciphertext is a second, shorter system in
+which the message is hidden in the constant term. Decryption recovers the message plus
+noise, $\mathbf{w} = \mu + \mathbf{e}_2 + \mathbf{s}^{\mathsf{T}}\mathbf{e}_1 +
+\mathbf{e}^{\mathsf{T}}\mathbf{y}$, and compression to one bit per coefficient removes
+the noise.
+\item The noise is sampled bit by bit from the centred binomial distribution, and the
+compression functions round to the nearest integer in the rational numbers, never in
+floating point.
+\end{keytakeaways}

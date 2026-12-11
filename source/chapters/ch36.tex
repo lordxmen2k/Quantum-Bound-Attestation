@@ -1,0 +1,220 @@
+% =====================================================================
+%  Chapter 36
+% =====================================================================
+\chapter{The Cost of Interpreted Post-Quantum Arithmetic}
+\label{ch:pure-python}
+
+The reference implementation runs. It also runs slowly, and the slowness is
+not incidental: it is the direct consequence of the decision to write the
+arithmetic in a language that executes one operation at a time. This chapter
+measures that cost, explains where it goes, and states plainly what would
+have to change to remove it.
+
+\section{The measured figures}
+\label{sec:figures}
+
+The measurements below were taken by running the published
+\code{qbap.py} on the reference machine under CPython 3.11.2, with each
+operation timed over thirty consecutive runs and the median reported. The
+artefact sizes are the sizes fixed by FIPS 203, Table 3 and FIPS 204,
+Table 2.
+
+\begin{table}[H]
+\centering
+\caption{The measured cost of the post-quantum operations in interpreted
+Python, and the artefact each one produces.}
+\label{tab:perf}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{2.05in}>{\RaggedRight\arraybackslash\hyphenpenalty=10000}p{2.10in}@{}}
+\toprule
+Operation & Measured cost, and the artefact produced \\
+\midrule
+ML-KEM-768 \code{keygen} & 3.7 ms; ek 1184 B, dk 2400 B \\
+ML-KEM-768 \code{encapsulate} & 4.6 ms; ct 1088 B, ss 32 B \\
+ML-KEM-768 \code{decapsulate} & 6.3 ms; ss 32 B \\
+ML-KEM-768 cycle & 14.7 ms; ct 1088 B \\
+ML-DSA-65 \code{keygen} & 8.3 ms; pk 1952 B, sk 4032 B \\
+ML-DSA-65 \code{sign} & 21.3 ms; signature 3309 B \\
+ML-DSA-65 \code{verify} & 10.3 ms; signature 3309 B \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two features of the table need explanation, because they are properties of
+the algorithms rather than of the interpreter.
+
+The first is the signing figure. A signature is not a single computation but
+a loop: the signer proposes a mask, and if the resulting response fails one
+of the three bounds that FIPS 204 imposes on it, the mask is rejected and a
+new one is proposed. The cost of a signature is therefore the cost of one
+iteration multiplied by the number of iterations, and the number of
+iterations is a property of the message. The 21.3 milliseconds in the table
+is the cost of a signature whose first proposal is accepted. Over a sample of
+random messages the number of rounds ranged from one to sixteen, the median
+signature took 44.9 milliseconds, and the slowest observed took 308
+milliseconds. A verifier is unaffected by this: the number of rounds is a
+property of the signing run and does not appear in the signature.
+
+The second is that verification is cheaper than signing by a factor of
+about four, and cheaper than a full key-establishment cycle by a factor of
+about one and a half. Verification performs a fixed eighteen transforms and
+no rejection loop; the signer performs a variable number.
+
+Putting the two halves together, one \code{seal} through the protocol layer
+costs a median of 59 milliseconds and one \code{verify\_manifest} a median of
+22 milliseconds, and the bundle they exchange is 6788 bytes of JSON for a
+51-byte payload. The symmetric work is negligible by comparison: the
+AES-256-GCM open of that payload, and the SHA-384 digests of the manifest,
+together account for a small fraction of a millisecond. Everything that
+matters in the cost is lattice arithmetic.
+
+\section{Where the time goes}
+\label{sec:profiling}
+
+Profiling the three operations with \code{cProfile} gives a consistent
+answer, and it is the answer the structure of the algorithms predicts.
+
+\paragraph{The number theoretic transform.} Both primitives work in the
+ring of degree-256 polynomials, and both multiply in that ring by way of a
+transform. ML-KEM's transform has seven stages of 128 butterflies each, so
+896 butterfly operations; ML-DSA's has eight stages and 1024. A butterfly is
+a multiplication, two modular reductions and two list assignments. In
+interpreted Python each of those is a sequence of bytecode dispatches, and
+the multiplication is on integers that do not fit in a machine word.
+
+In ML-DSA-65 signing, the inverse transform accounts for 31 per cent of the
+running time and the forward transform for a further 19 per cent: half the
+cost of a signature is the transform. The count is exact and easy to check.
+A signing run transforms the secret vectors once at set-up, and then, in
+each round, transforms the five mask polynomials and the challenge forward
+and computes the matrix product, the response term and the correction term
+backwards. A round that is rejected early stops after eleven inverse
+transforms; the round that is accepted performs all twenty-three. A
+one-round signature therefore costs twenty-three forward and twenty-three
+inverse transforms, and a sixteen-round signature costs 113 forward and 197
+inverse, which is what the instrumented run reports.
+
+\paragraph{The polynomial arithmetic.} What remains is the arithmetic on
+the transformed coefficients: the pointwise products and their sums, the
+compression and decompression of the eleven and four-bit encodings, and the
+bit packing of the response. In ML-KEM the base multiplication dominates
+this part: multiplying two transformed polynomials is 128 iterations of four
+multiplications and two reductions each. A full ML-KEM-768 cycle performs
+fifteen forward transforms, nine inverse transforms, thirty-six base
+multiplications and twenty-seven rejection samples of a matrix entry.
+
+\paragraph{The sampling.} The third cost is the sampling of the matrix
+entries and of the small-error polynomials. ML-KEM draws a matrix entry by
+taking three bytes at a time from a SHAKE128 stream and reading them as two
+twelve-bit candidates, keeping a candidate when it is below the modulus; the
+acceptance rate is 3329 out of 4096, so that a polynomial of 256
+coefficients needs about 315 candidates. The small-error polynomials are
+drawn by the centred binomial distribution, which requires the byte string
+to be expanded into bits first, one bit at a time, and then read in groups:
+that bit expansion is 11 per cent of the key-establishment cycle on its own.
+ML-DSA's matrix sampling is cheaper in appearance but not in practice, since
+its modulus is close to a power of two and the acceptance rate is above 99
+per cent.
+
+\paragraph{The rejection loop.} The rejection loop is not a separate cost
+so much as a multiplier. Each additional round of ML-DSA signing repeats
+the mask expansion, six forward transforms, the matrix product and the
+response computation. The observed spread, from one round to sixteen, is
+the whole spread of the signing cost, and it is why the signing figure in
+the table is quoted with its conditions attached.
+
+The practical envelope follows from these numbers. The implementation is
+capable of a few tens of sealing and verifying operations per second on a
+single core, which is ample for a control-plane exchange and useless for a
+data plane. The self-test, which performs nineteen checks including several
+key generations, signatures and verifications, completes in under a second;
+the demonstration, which performs a full sealing, a verification, nine
+tamper cases and an in-toto export, completes in a few seconds. Neither
+figure is a performance claim. They are the reason the validation suite can
+be run as part of ordinary development rather than as an occasional event.
+
+\section{What a native implementation reaches}
+\label{sec:native}
+
+A native implementation of FIPS 203 and FIPS 204 performs the identical
+sequence of operations on machine words, with the modular arithmetic
+reduced to a conditional subtraction and the transform written to the
+standard's own layout. The expected result is that the same work completes
+in the sub-millisecond range, that is to say one to three orders of
+magnitude below the figures above.
+
+This book does not claim a specific figure for a native implementation.
+No native implementation was measured on the reference machine, and the
+numbers that circulate in vendor documentation were not verified here. A
+figure that has not been measured on the reader's own hardware is a claim
+about somebody else's hardware, and the difference between a claim and a
+measurement is the difference this book spends Chapter~\ref{ch:oracle}
+trying to eliminate from cryptography.
+
+\section{Why the implementation is written this way}
+\label{sec:why}
+
+The reason for accepting the cost is that during development, a reference
+implementation whose every line can be compared against the standard is
+worth more than one that is fast.
+
+That is not a general preference for slow code. It is a statement about
+which defect is more expensive while a protocol is being built. A fast
+implementation that is wrong is worse than useless: it produces bundles
+that look valid, and the defect is found later, in production, by someone
+who does not have the standard open beside them. A slow implementation that
+is wrong is found in an afternoon, because the person reading the output
+is already reading the specification. At this stage the cost of a wrong
+answer is much larger than the cost of a slow answer, and the
+implementation is written to make the wrong answer cheap to find.
+
+The second reason is structural. The arithmetic is the part that is
+replaceable. The manifest, the canonicalisation, the key schedule, the
+verification order, the ledger and the in-toto export are the protocol,
+and they are the same whether the multiplication underneath is interpreted
+or compiled. Keeping the expensive part separable is what makes the
+substitution possible at all.
+
+\section{The substitution plan}
+\label{sec:substitution}
+
+The substitution has three steps, and the third is the one that matters.
+
+The first step is to keep the interface. \code{mlkem768} must continue to
+expose \code{keygen}, \code{encapsulate} and \code{decapsulate} with the
+same signatures and the same return conventions, and \code{mldsa65} must
+continue to expose \code{keygen}, \code{sign} and \code{verify}. The
+protocol layer above them does not change by a line.
+
+The second step is to replace the arithmetic. The embedded modules are
+loaded by name at import time from a string, and the protocol layer refers
+to them through the module registry rather than through a direct call, so a
+native module registered under the same two names is picked up without a
+change to any other part of the file.
+
+The third step is to re-run the validation suite, and it is the step that
+distinguishes a substitution from a guess. The suite is designed so that a
+substitution which is wrong cannot pass: the known-answer vectors are
+bit-exact, the cross-implementation comparisons are bidirectional, and the
+implicit-rejection cases check that a corrupted ciphertext produces a
+different value rather than an exception. A native implementation that
+returns the wrong bytes fails at the first vector. A native
+implementation that returns the right bytes but raises on malformed input
+fails the implicit-rejection cases. Only an implementation that agrees with
+the independent implementation on every case passes, and Chapter~\ref{ch:oracle}
+describes what that suite is.
+
+\begin{keytakeaways}
+\item The full ML-KEM-768 cycle takes about 15 milliseconds, an ML-DSA-65
+signature between 21 and 45 milliseconds depending on the rejection rounds
+it needs, and an ML-DSA-65 verification about 10 milliseconds, in
+interpreted Python on the reference machine.
+\item Half the cost of a signature is the number theoretic transform, and
+the rest is polynomial arithmetic, sampling and the rejection loop that
+multiplies the first two.
+\item A native implementation is expected to be one to three orders of
+magnitude faster; this book claims no specific figure for it, because none
+was measured here.
+\item The arithmetic is the part to replace and the protocol layer is the
+part to keep, and the validation suite is what decides whether the
+replacement was correct.
+\end{keytakeaways}

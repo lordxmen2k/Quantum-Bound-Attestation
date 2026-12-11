@@ -1,0 +1,169 @@
+% =====================================================================
+%  Chapter 19 -- Part IV
+% =====================================================================
+\part{The Protocol}
+\chapter{The Quantum-Bound Attestation Protocol}
+\label{ch:protocol-overview}
+
+This part states the protocol. It is written so that an implementer can follow
+it without reading Part~VII, and so that a reviewer can attack it without
+reading the source.
+
+\section{The objects}
+\label{sec:objects}
+
+The protocol has three objects and two operations.
+
+A \emph{subject entry} is a pair of strings: a name and a digest. The digest
+is written as an algorithm prefix, a colon, and lowercase hexadecimal, so that
+the algorithm that produced it travels with it: \code{sha384:d752c2...}. The
+reference implementation computes every subject digest with SHA-384, and a
+verifier that is willing to accept a different algorithm must say so
+explicitly, because a digest string whose algorithm is not pinned is a digest
+of nothing in particular.
+
+A \emph{manifest} is a JSON object with six members. The \code{version}
+member names the protocol version. The \code{algs} member names the four
+algorithms in use --- the hash, the signature, the key encapsulation mechanism
+and the AEAD. The \code{signer_id} member names the key that signed it. The
+\code{subjects} member holds the software and model entries. The
+\code{context} member holds the origin, the nonce, and the issue and expiry
+times. The \code{payload} member holds the KEM ciphertext and the AEAD nonce.
+A seventh member, the \code{ciphertext_digest}, is added after the payload
+has been encrypted.
+
+A \emph{bundle} is a JSON object with four members: the protocol version, the
+manifest, the ciphertext, and the signature. The signature is over the canonical
+bytes of the manifest.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_manifest_anatomy.pdf}
+\caption{The manifest, field by field. The shaded members are the ones the AEAD
+associated data covers; the whole manifest is what the signature covers.}
+\label{fig:manifest-anatomy}
+\end{figure}
+
+The two operations are \emph{sealing}, which produces a bundle from a plaintext
+and the four components, and \emph{verification}, which takes a bundle and a
+trust anchor and produces either a plaintext and a manifest or an error.
+
+\section{The trust anchor}
+\label{sec:trust-anchor}
+
+Verification is driven by a trust anchor, which is a JSON object holding the
+verifier's own key material and the set of signers it is willing to accept. It
+has two parts. The \code{recipient} part holds the decapsulation key for the
+KEM, which is the private key corresponding to the encapsulation key the attester
+used. The \code{signers} part maps a signer identifier to the public key under
+which that signer signs.
+
+The separation matters, and it was one of the findings of the adversarial
+review. The verifier holds the \emph{public} key of the attester and the
+\emph{private} key of the recipient. It never holds the attester's signing
+private key. A trust anchor that contained both would let the verifier mint
+attestations, and would make the signature meaningless as an attribution.
+
+\section{The order of the two keys}
+\label{sec:order-of-keys}
+
+There are two asymmetric operations and they are used for two different
+purposes, and it is worth being explicit about which is which.
+
+The KEM establishes a shared secret between the attester and the verifier. It
+is a \emph{confidentiality} mechanism: it is what makes the payload's key
+unpredictable to anybody else. The verifier's decapsulation key is what it
+holds.
+
+The signature authenticates the manifest. It is an \emph{integrity and
+attribution} mechanism: it is what makes the four digests, the origin, the
+algorithms and the expiry unforgeable. The attester's private key is what it
+holds.
+
+A deployment that swapped these two --- using the signature key to establish
+the payload key, or the KEM to sign --- would have a protocol with one of its
+two halves missing. In particular, the payload key must come from the KEM and
+from nothing else, for the reason given in Chapter~\ref{ch:entropy-failure}.
+
+\section{What verification does, in order}
+\label{sec:verification-order}
+
+The verification procedure is ordered, and the order is part of the
+specification rather than an implementation detail. The reference implementation
+performs these steps, and stops at the first failure:
+
+1. The bundle envelope is well-formed and carries the expected protocol
+version.
+2. The manifest is present, is an object, and carries the expected version.
+3. The declared algorithms are exactly the ones the verifier is willing to use.
+4. The required subjects are present.
+5. The signer identifier is one the trust anchor knows, and its public key is
+   fetched from the anchor.
+6. The signature over the canonical manifest bytes verifies.
+7. The bundle has not expired, and was not issued implausibly far in the
+   future.
+8. If a nonce ledger is in use, the context nonce has not been seen before.
+9. The digest of the received ciphertext equals the digest recorded in the
+   signed manifest.
+10. The AEAD ciphertext opens, with the associated data set to the canonical
+    bytes of the manifest without the ciphertext digest.
+11. If the verifier holds the software or model artefact, the digest recorded
+    for it is compared with the artefact's actual digest.
+12. If a nonce ledger is in use, the nonce is recorded.
+
+Two of those orderings are not obvious and both were arrived at by an attack.
+
+Step three comes before step six because a bundle that declares the wrong
+algorithms is making a claim about itself that the verifier has already
+decided not to accept. A bundle that declares a weaker hash or a different
+AEAD must not be signed-and-accepted on the strength of its own signature; the
+signature proves who said it, not that it was said something acceptable.
+
+Step nine comes before step ten because the ciphertext digest is a cheap check
+on the ciphertext's integrity that does not require the key. And step eleven
+comes before step twelve because recording a nonce before every check has
+passed would allow an adversary to burn a legitimate nonce by presenting a
+bundle that is valid in every respect except the artefact it claims to
+describe. That was one of the findings of the review, and the fix is visible
+in the order.
+
+\section{What the protocol establishes}
+\label{sec:what-established}
+
+Stated at the level of claims, a verified bundle establishes five things and
+not a sixth.
+
+The manifest is authentic: it was produced by the holder of the signing key
+identified in the trust anchor.
+
+The four components are bound: the software digest, the model digest, the
+origin and the encrypted payload are one unit, and exchanging any one of them
+invalidates the unit.
+
+The payload is confidential: it was sealed to a key established between the
+attester and the verifier with ML-KEM-768, and to nobody else.
+
+The algorithms are as declared: the verifier checked them, rather than
+believing the bundle's own statement of them.
+
+The bundle is fresh, subject to the clock: it was issued at the stated time and
+has not expired, and if a ledger is in use, it has not been presented before.
+
+It does \emph{not} establish that the software is free of defects, that the
+model is accurate, that the origin claim is truthful about the physical
+location of a device, that the training data was lawfully obtained, or that the
+signer has not been compromised. Those are the things that Chapter~\ref{ch:not-covered}
+is about, and they are outside the protocol by design.
+
+\begin{keytakeaways}
+\item The protocol has three objects --- a subject entry, a manifest and a
+bundle --- and two operations, sealing and verification.
+\item The trust anchor holds the verifier's decapsulation key and the
+attesters' public keys. It never holds an attester's signing private key.
+\item The two asymmetric mechanisms do different jobs: the KEM provides
+confidentiality, the signature provides authenticity.
+\item The verification order is part of the specification. Three of its
+positions exist because an attack required them.
+\item A verified bundle establishes five claims. The sixth --- that the
+artefacts are any good --- is not among them.
+\end{keytakeaways}

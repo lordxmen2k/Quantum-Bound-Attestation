@@ -1,0 +1,298 @@
+% =====================================================================
+%  Chapter 26
+% =====================================================================
+\chapter{The Adversarial Review}
+\label{ch:adversarial-review}
+
+Everything this book has claimed so far is a claim about what the protocol
+should do. This part asks the other question: what happens when something
+tries to make it do otherwise. The deliverable is an account of what the
+attacks found, including the places where the protocol did not hold.
+
+\section{How the review was conducted}
+\label{sec:how-the-review-was-conducted}
+
+Two artefacts were put under test together: the protocol as specified, and
+the reference implementation that instantiates it. The implementation is a
+single file of interpreted Python, written so that it can be read against the
+standards line by line. The review worked on both layers at once, because a
+protocol can be sound while its implementation is not.
+
+The brief given to the reviewer was short and deliberately not charitable. The
+reviewer was not asked whether the protocol works, but for a bundle that
+verifies when it should not have, or a statement about the protocol that the
+implementation contradicts.
+
+The artefact under test was frozen before the first script ran: the reviewer
+recorded its SHA-256, line count and modification time, and re-confirmed the
+hash after the last test run, so that every result is a statement about one
+specific file. Eleven attack scripts were
+written during the review, each attacking one hypothesis: that the digests
+are bound, that the key schedule separates the components, that no path
+fails open, and that the export is faithful to what was signed.
+
+The claim under test was written down before the attacks: binding the four
+component digests as AEAD associated data, rather than as key material,
+means that if any of the four is altered, verification must fail. That
+sentence is the whole design, and it is a statement about alteration. It says
+nothing about omission, and the review found that the difference matters.
+
+One rule governed what could be written down as a finding: a finding counts
+only if a test can demonstrate it. Every entry in the report is paired with a
+reproduction, and a result that could not be reproduced was withdrawn: a
+harness reported forty-nine acceptances, and the review established that all
+forty-nine were the reviewer's own path handling adding harmless top-level
+keys to a bundle, not manifest mutations.
+
+\section{The two verdicts}
+\label{sec:the-two-verdicts}
+
+The claim under test did not survive in one piece. It survived for
+alteration and failed for omission.
+
+\emph{Alteration binding is secure.} The campaign that established this ran
+233 recursive mutations over the manifest, deleting, nulling, emptying and
+retyping every leaf at every depth, and 22 targeted substitutions of
+individual signed fields. Every one of them was rejected. Substituting the
+software digest, the model digest, the origin, the context nonce, the expiry,
+the issue time, the algorithm identifiers, the signer identifier, the
+version, the KEM ciphertext, the AEAD nonce or the ciphertext digest produced
+\code{SIGNATURE INVALID}, and replacing the ciphertext itself produced
+\code{CIPHERTEXT DIGEST MISMATCH}. The reason is structural rather than
+incidental: the signature covers the canonical bytes of the manifest, and the
+manifest contains all four digests, so altering any of them changes the
+signed message.
+
+The strongest result of the review is the one that was not asked for. The
+reviewer re-signed a tampered manifest with the legitimate signer's own key.
+The bundle then carried a valid, freshly issued ML-DSA-65 signature over the
+tampered manifest, and it was still rejected, this time by the AEAD rather
+than by the signature. The two bindings are independent, and either one alone
+detects the alteration.
+
+\emph{Omission binding is not secure.} The protocol permitted a manifest with
+zero, one or two of the four components, and the verifier accepted all of
+them. A bundle that bound only the origin and the payload was
+indistinguishable, at the protocol layer, from a bundle that bound all four.
+The AEAD binds whatever is present; nothing in the protocol asserts that all
+four are present.
+
+A quieter gap came with the same verdict. The verifier does not compare the
+subject digests against the artefacts it actually holds, unless the operator
+asks it to. The signature proves that these digests were signed;
+it does not prove that these are the bytes installed on this machine.
+
+\section{The three serious findings}
+\label{sec:the-three-serious-findings}
+
+Three findings were graded serious. They share a shape: each is a path on
+which material the protocol rejects becomes material the protocol signs.
+
+\subsection{F1 --- The default export produces an unsigned envelope}
+\label{sec:f1}
+
+The in-toto export is the deliverable that connects this protocol to
+existing provenance tooling, and it is the shape the design review calls the
+profile rather than the protocol. Run with no signing key, the exporter
+emitted an envelope whose signature list was empty:
+\code{envelope['signatures'] = []}. The envelope then carried the origin,
+the expiry and the subject digests with no authentication of any kind, and
+every field in it could be rewritten without detection: not by the exporter,
+which had already declared the envelope finished, and not by a downstream
+verifier, which found no signature to check. The fix is to refuse to emit an
+envelope that authenticates nothing.
+
+\subsection{F2 --- The binding subjects were optional}
+\label{sec:f2}
+
+The manifest held the software digest and the model digest under separate
+keys, and each key was written only if the caller supplied a value. Verification never asked whether they were there. A bundle sealed with
+no software and no model verified; so did a bundle with the software and
+without the model. The subject set was bound faithfully and completely, and
+it was bound as whatever happened to be in it. This is the hole in the claim
+under test, and the fix is not a subtlety: the reference implementation now
+takes the required subject set as a parameter of the verification routine,
+refuses to seal a manifest that omits a required component, and refuses to
+verify one that does.
+
+\subsection{F3 --- The exporter was a signing oracle}
+\label{sec:f3}
+
+The most powerful path found. The exporter read a bundle from disk and
+signed it, without verifying it first. The reproduction is two commands.
+Tamper with the origin in a bundle, so that it reads
+\code{spiffe://ATTACKER/evil}. The verification command rejects it:
+\code{SIGNATURE INVALID}. The export command accepts the same file, and
+returns an envelope whose exported origin is \code{spiffe://ATTACKER/evil},
+carrying one signature, which the library's own in-toto verifier confirms as
+valid. A bundle the protocol rejects comes back with a fresh, valid
+signature over the attacker's manifest. Any service that exposes the export
+step to bundles it did not produce is an attestation-signing oracle.
+
+\section{The twelve findings of lower severity}
+\label{sec:lower-severity-findings}
+
+Five findings were graded medium.
+
+\emph{F4.} The algorithm identifiers in the manifest were never validated by
+the verifier, and a false claim about them was exported downstream: a bundle
+re-sealed consistently with the identifiers claiming MD5, ML-DSA-44,
+ML-KEM-512 and AES-128-GCM was accepted, and the lie was carried into the
+exported statement. No downgrade was possible: the code always used the
+strong algorithms.
+
+\emph{F5.} The export dropped bound subjects. A manifest binding a third
+subject was exported with only the software and the model, so the export
+under-reported the binding by omission, the same failure as F2 in the export
+path.
+
+\emph{F6.} The export hardcoded the digest algorithm and did not validate the
+prefix, so a subject whose digest was labelled \code{md5:} was exported
+under \code{sha384}, and a digest with no prefix at all crashed the
+exporter.
+
+\emph{F7.} A failed artefact check burned the nonce, contradicting the
+implementation's own comment, which says the nonce is recorded only after
+every check has passed. The comparison ran after the nonce had been recorded,
+so a verifier handed the wrong local model file could not afterwards accept
+the legitimate bundle: the second attempt was rejected as a replay.
+
+\emph{F8.} Replay protection was opt-in and off by default: three
+consecutive verifications of the same bundle, without a ledger, all
+succeeded. The ledger was also per-verifier, and its check and record were
+not atomic, so two concurrent verifiers could both pass the check before
+either recorded.
+
+Seven findings were graded low.
+
+\emph{F9.} The \code{extra\_context} parameter silently overrode the core
+binding fields: a caller could pass an origin and an expiry of its own
+choosing and lose the ones supplied in the ordinary arguments.
+
+\emph{F10.} The trusted clock was a caller-supplied argument: a bundle that
+had expired was rejected under the system clock and accepted under an earlier
+caller-supplied time.
+
+\emph{F11.} Duplicate JSON keys were accepted rather than rejected, although
+RFC 8785 Section 3.2.3 requires no two members with the same name. Python's
+parser keeps the last occurrence, so a bundle carrying the attacker's origin
+before the real one verified, while a parser that keeps the first occurrence
+would read the attacker's value.
+
+\emph{F12.} The bundle envelope was unauthenticated: changing its version
+field, or adding a top-level field, left the bundle verifying, because the
+authoritative version lives inside the signed manifest.
+
+\emph{F13.} The verifier process held the signing private key. The trust
+anchor correctly excludes it, but the command-line verification path loads
+the whole keyring file, which contains it.
+
+\emph{F14.} Exceptions that were not protocol errors escaped as tracebacks:
+a manifest containing a float, a NaN, an infinity or a lone surrogate
+produced a traceback rather than a clean error, although the exit code was
+still non-zero.
+
+\emph{F15.} The comparison of the signed digests against local files was
+opt-in and could be applied partially: a verifier that asked for the
+software and not the model was told nothing about the model.
+
+\section{The finding that is not a bug}
+\label{sec:not-a-bug}
+
+One finding was recorded as a design gap rather than a defect: \emph{F16},
+the absence of independent component signatures and of any revocation path.
+The design review asks for the software and the model to be signed under
+their own keys, so that each can be revoked independently, and for the
+manifest to reference those signatures. The implementation binds both
+components under a single manifest signature, with no per-component
+signature identifier and no revocation. That is not a mistake in the code: it
+is a shape the code was never asked to have.
+
+\section{What the review confirmed}
+\label{sec:what-was-confirmed}
+
+A review that reports only failures misrepresents the protocol. Four
+properties were tested, and held. The key separation held: with the KEM
+shared secret pinned, the derived key was identical for an honest and an
+adversarial set of component digests, the direct experimental confirmation
+that no digest is key material; the salt of the derivation was exactly the
+context nonce; and the associated data computed at sealing time was
+byte-identical to the one computed at verification time. The canonicalisation
+admitted no collision. No path inside the verification routine failed open:
+every error handler in the protocol layer fails closed, and the fail-open
+paths were all in the surrounding commands. The nonce was fresh: twenty-five
+sampled nonces were distinct, of 32 bytes each.
+
+\section{The findings and their status}
+\label{sec:findings-table}
+
+\begin{table}[H]
+\centering
+\caption{The sixteen findings of the adversarial review, with the severity
+each was given and the status of the corresponding fix.}
+\label{tab:findings}
+\begin{tabularx}{\textwidth}{@{}l >{\hyphenpenalty=10000}P{1.75in} l >{\hyphenpenalty=10000}P{0.95in}@{}}
+\toprule
+ID & Finding & Severity & Status \\
+\midrule
+F1 & Export emits an unsigned envelope & High & Closed, test F1 \\
+F2 & Binding subjects are optional & High & Closed, test F2 \\
+F3 & Export path is a signing oracle & High & Closed, test F3 \\
+F4 & Algorithm identifiers are never validated & Medium & Closed, test F4 \\
+F5 & Export silently drops bound subjects & Medium & Closed, test F5 \\
+F6 & Export hardcodes the digest algorithm & Medium & Closed, test F6 \\
+F7 & A failed artefact check burns the nonce & Medium & Closed, test F7 \\
+F8 & Replay protection is opt-in & Medium & Not closed \\
+F9 & \code{extra\_context} overrides core bindings & Low & Closed, test F9 \\
+F10 & The trusted clock is caller-supplied & Low & Kept by design \\
+F11 & Duplicate JSON keys are accepted & Low & Closed, test F11 \\
+F12 & The bundle envelope is unauthenticated & Low & Closed, test F12 \\
+F13 & The verifier holds the signing private key & Low & Not closed \\
+F14 & Non-protocol exceptions escape as tracebacks & Low & Closed in the CLI \\
+F15 & Artefact comparison is opt-in and partial & Low & Closed, test F15 \\
+F16 & No component signatures or revocation & Not a bug & Design gap \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Three rows are not closed. F8 because the ledger remains an operator
+decision, a question of deployment rather than of code. F10 because the
+caller-supplied clock is deliberate: it is what makes the expiry behaviour
+testable. F13 because the private key is in the keyring file the command line
+loads; removing it is a property of how the verifier host is provisioned.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_attack_map.pdf}
+\caption{The sixteen findings mapped onto the layers of the protocol:
+encoding, key schedule, sealing, verification, export and operations.}
+\label{fig:attack-map}
+\end{figure}
+
+\section{How each finding is closed}
+\label{sec:how-findings-are-closed}
+
+Every fix this part reports as closed is closed by a regression test. The
+tests live in \code{code/tests/regression.py} in the source repository of
+the book, and each finding has a block in that file named after it: F1, F2,
+F3, F4, F5 and F6, F7, F9, F11, F12 and F15. A block asserts the negative,
+that the attack now raises rather than succeeds, and, where the fix changed
+the shape of a routine rather than only its outcome, the positive as well:
+that the legitimate bundle still verifies afterwards. The suite ends by
+re-running the substitution campaign on the corrected code, so a fix that
+closed an omission by weakening a binding would fail the suite rather than
+pass it. The command line is covered separately by the acceptance suite.
+
+\begin{keytakeaways}
+\item A protocol that has never been attacked is a claim. This one produced
+sixteen findings, three of them serious, and the claim that motivated it
+survived only in part.
+\item The claim held for alteration and failed for omission. Binding says
+that a present value cannot change; it does not say that a value must be
+present.
+\item The three serious findings shared one shape: a path on which material
+the protocol rejects is converted into material the protocol signs.
+\item A finding counts only if a test can demonstrate it.
+\item Every fix this part reports as closed is closed by a named regression
+test in \code{code/tests/regression.py}.
+\end{keytakeaways}

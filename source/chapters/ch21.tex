@@ -1,0 +1,155 @@
+% =====================================================================
+%  Chapter 21
+% =====================================================================
+\chapter{The Canonical Manifest Byte String}
+\label{ch:canonical-manifest}
+
+A signature is over bytes. A manifest is a JSON object. Between them there must
+be a rule, and the rule must be such that the verifier computes exactly the
+same bytes as the signer did, every time, on every platform, in every
+implementation. This chapter is about that rule.
+
+\section{The problem}
+\label{sec:canonical-problem}
+
+Consider two serialisations of the same manifest. The first writes the members
+in the order the signer happened to build them; the second writes them in
+alphabetical order. They denote the same object. Their byte strings differ. A
+signature over the first does not verify against the second.
+
+This is not a hypothetical inconvenience. JSON objects are unordered by
+definition, so a serialiser is free to emit the members in any order it
+likes, and most of them do not agree with each other. The whitespace between
+members is also free: a serialiser may indent, another may not. The escaping
+of a string is free within limits: a slash may or may not be escaped, a
+non-ASCII character may be written as UTF-8 bytes or as a \code{\textbackslash u} escape.
+Two serialisers, two byte strings, one object.
+
+If the signature is over a byte string that the verifier reconstructs, then the
+scheme has an ambiguity attack: an adversary who can find two serialisations
+of the same object, or two objects that serialise identically, can get a
+signature over one to be presented as a signature over the other.
+
+\section{The rule: RFC 8785}
+\label{sec:jcs}
+
+The reference implementation uses the JSON Canonicalization Scheme, RFC 8785.
+The rules, stated in the terms a reader needs:
+
+\emph{Member ordering.} The members of an object are sorted by the Unicode
+code points of their names, compared as UTF-16 code units. This is a total
+order and it is the same on every platform.
+
+\emph{Whitespace.} None. No spaces after a colon or a comma, no newlines, no
+indentation.
+
+\emph{Strings.} The escaping is the shortest legal form: the two-character
+sequences for the quotation mark, the reverse solidus and the control
+characters, and \code{\textbackslash u} escapes with lower-case hexadecimal digits for the
+remaining control characters. Non-ASCII characters are emitted as UTF-8.
+
+\emph{Numbers.} Numbers are serialised by the rules of the ECMAScript
+\code{Number::toString} algorithm, which produces the shortest representation
+that round-trips. Integers within the safe range are written without a
+fractional part or an exponent.
+
+\emph{Arrays.} The order of the elements is preserved. Canonicalisation does
+not sort arrays, because the order of an array is usually meaningful.
+
+\section{What the reference implementation adds}
+\label{sec:strict-loader}
+
+RFC 8785 defines how to serialise a parsed document. It does not define how to
+parse, and it says nothing about what to do with a document that is ambiguous or
+malformed. The reference implementation therefore does two things that the
+canonicalisation scheme does not do for it.
+
+The first is a \emph{strict parser}. Python's standard library accepts a JSON
+document with duplicate member names and takes the last one; that is a
+documented convenience, not a correctness property. The reference implementation
+rejects such a document. The reason is that a document with duplicate member
+names has more than one interpretation, and a verifier that picks one of them
+by a rule the signer did not know about has a canonicalisation attack again.
+The strict loader raises an error on a duplicate name rather than choosing.
+
+The second is the rejection of non-finite numbers. The JSON grammar has no
+representation for infinity or for not-a-number, and a parser that accepts
+them is accepting something outside the grammar. More importantly, RFC 8785's
+number rules are defined only for finite numbers, so a document containing one
+cannot be canonicalised at all. Silently coercing it would be worse than
+rejecting it.
+
+\begin{seamnote}[Two rules, both from the review]
+A canonical form is not enough on its own. The parser must also reject
+documents that are ambiguous, and it must reject documents it cannot
+canonicalise. The reference implementation does both, and the regression suite
+includes cases for each.
+\end{seamnote}
+
+\section{The rule in operation}
+\label{sec:canonical-pipeline}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_canonical_pipeline.pdf}
+\caption{From an object to a canonical byte string to a digest. The same object
+always produces the same bytes, and therefore the same digest, on every
+implementation.}
+\label{fig:canonical-pipeline}
+\end{figure}
+
+The pipeline is: parse strictly; reject if the parse produced duplicate names
+or non-finite numbers; canonicalise per RFC 8785; and take the SHA-384 digest
+of the resulting UTF-8 bytes. The subject digests in the manifest are computed
+the same way, over the artefact's bytes, with the algorithm prefix recorded in
+the string.
+
+There is a subtlety in the last step that is easy to get wrong and that the
+reference implementation gets right. The digest of the \emph{artefact} is
+computed over the artefact's bytes. The digest of the \emph{manifest} is
+computed over the canonical bytes of the manifest. These are different
+objects and the protocol never mixes them: the manifest's
+\code{ciphertext\_digest} member holds a digest over the ciphertext's bytes,
+and the subject entries hold digests over the artefacts' bytes.
+
+\section{Why the canonical bytes are signed and not the object}
+\label{sec:why-bytes}
+
+A design choice worth naming: the signature covers the canonical byte string,
+not a JSON object. That is deliberate, and it has a consequence that shows up
+in the interoperability work of Part~VI.
+
+The consequence is that a verifier never has to decide whether its own parser
+and the signer's parser agree about the object. It has to decide whether their
+canonicalisers agree about the byte string. That is a much smaller question,
+and it is the question RFC 8785 was written to answer.
+
+It also means that the manifest can be transported in any form at all --- a
+JSON object, a CBOR object, a protobuf --- provided that the verifier can
+reconstruct the canonical byte string from it. The transport is not part of
+the signature. Only the canonical form is.
+
+\begin{commonmyths}
+\item \textbf{JSON is canonical because it is a standard.} JSON defines a
+grammar, not a serialisation. Member order, whitespace and number formatting
+are all left free, and implementations use them differently.
+\item \textbf{Unsigned extras can be added to a signed document.} If the
+signature is over the canonical bytes of the whole object, then any added
+member changes the bytes and invalidates the signature. If it is over a
+projection of the object, the projection must be defined.
+\item \textbf{Duplicate member names are a corner case.} A document with two
+members of the same name has two readings, and a verifier that picks one by a
+rule the signer did not know has an attack.
+\end{commonmyths}
+
+\begin{keytakeaways}
+\item A signature is over bytes, and JSON does not fix the bytes. A
+canonicalisation rule is part of the protocol, not an implementation detail.
+\item RFC 8785 fixes member order, whitespace, string escaping and number
+formatting, and deliberately does not reorder arrays.
+\item Canonicalisation is not parsing. A strict parser must also reject
+duplicate member names and non-finite numbers, or the canonical form is not
+well defined.
+\item Signing the canonical bytes rather than the object reduces the verifier's
+task from agreeing about a document to agreeing about a byte string.
+\end{keytakeaways}

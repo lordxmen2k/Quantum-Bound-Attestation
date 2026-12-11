@@ -1,0 +1,301 @@
+% =====================================================================
+%  Chapter 35
+% =====================================================================
+\chapter{The Reference Implementation}
+\label{ch:architecture}
+
+The protocol described in the preceding part is a claim until it is executed.
+This chapter describes the reference implementation published with this book:
+a single Python file, \code{qbap.py}, that a reader can obtain, read against
+FIPS 203 and FIPS 204 line by line, and run without installing anything.
+
+\section{The constraints, and why they are requirements}
+\label{sec:constraints}
+
+The implementation was written under four constraints. Each is a requirement
+rather than a preference, and the reasons are not interchangeable.
+
+\subsection{One file}
+
+The whole implementation is one file of 2678 lines. The alternative --- a
+package with a \code{setup.py}, a dependency tree, an entry point and a
+version number --- would make the artefact that the reader must trust larger
+and vaguer than the artefact the reader must check. A reader who downloads
+\code{qbap.py} and reads it has read the entire implementation; there is no
+build step whose output differs from the source, no plugin that loads at
+import time, and no second artefact whose contents are not visible in the
+document. The single-file constraint is therefore a verification property.
+It is what allows the acceptance test to assert that the file contains no
+top-level import of a sibling module, and that the demo runs with
+\code{cryptography}, \code{pqcrypto}, \code{oqs}, \code{nacl} and
+\code{requests} blocked at the import hook.
+
+\subsection{No third-party dependencies}
+
+The environment in which the implementation was built had no installable
+Python post-quantum library, so the two primitives are written in pure
+Python inside the file. That is the immediate reason. The durable reason is
+the same one that motivated the single file: a dependency on a post-quantum
+library would place a second implementation of FIPS 203 and FIPS 204 inside
+the trust boundary of a document whose stated purpose is to let the reader
+check the implementation of those standards. The reader would have to audit
+the dependency as well as the protocol, and the dependency would not be in
+the book. Writing the arithmetic out in full puts every operation that the
+standard specifies on the page where it can be compared with the standard.
+
+\subsection{No installation}
+
+\texttt{python3 qbap.py selftest} is the whole installation procedure. The
+implementation imports only the standard library: \code{base64},
+\code{datetime}, \code{hashlib}, \code{hmac}, \code{json}, \code{linecache},
+\code{os}, \code{secrets}, \code{sys}, \code{types} and \code{typing}, and,
+in the command-line section, \code{argparse} and \code{tempfile}. There is no build, no
+packaging step and no version resolution, and therefore no environment in
+which the published file behaves differently from the file the reader can
+read.
+
+\subsection{Standard library only, and only what is needed}
+
+The symmetric primitives are implemented in the same file rather than taken
+from a system crypto library, for one reason that is easy to miss: the AEAD
+must be usable with associated data that is exactly the canonical manifest
+bytes, and the key derivation must take a specific salt, a specific input
+keying material and a specific label. The AES-256 block function, GHASH, the
+GCM mode, HKDF-SHA384 and the RFC 8785 canonicaliser are each a few dozen
+lines, and each is checked against a published known answer or against the
+platform's own cryptography library, as Chapter~\ref{ch:oracle} sets out.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_architecture.pdf}
+\caption{The architecture of the reference implementation: the primitives, the
+canonicalisation layer, the manifest, the operations and the command line.}
+\label{fig:architecture}
+\end{figure}
+
+\section{The module structure}
+\label{sec:modules}
+
+\code{qbap.py} is organised in six labelled sections.
+
+\paragraph{Section 1: ML-KEM-768.} The key establishment of FIPS 203, in
+pure Python, embedded in the file as the raw string \code{\_MLKEM768\_SOURCE}.
+The parameter set is ML-KEM-768: degree 256, modulus 3329, rank 3, with the
+centered-binomial parameters $\eta_1 = \eta_2 = 2$ and the compression
+factors $d_u = 10$ and $d_v = 4$ (FIPS 203, Table 2). The encapsulation key is 1184 bytes, the
+decapsulation key 2400, the ciphertext 1088 and the shared secret 32
+(FIPS 203, Table 3). The module exposes exactly three functions:
+\code{keygen}, \code{encapsulate} and \code{decapsulate}. Decapsulation
+never raises on a malformed ciphertext; it returns the implicit-rejection
+value, which is the behaviour FIPS 203 requires of the FO transform.
+
+\paragraph{Section 2: ML-DSA-65.} The signature scheme of FIPS 204, also
+pure Python, embedded as \code{\_MLDSA65\_SOURCE}. The parameters are those of
+ML-DSA-65: matrix dimensions $k = 6$ and $l = 5$, the challenge
+$\tau = 49$, the mask range $\gamma_1 = 2^{19}$, the secret range $\eta = 4$
+and the hint bound $\omega = 55$ (FIPS 204, Table 1). The public key is 1952 bytes, the
+secret key 4032 and the signature 3309 (FIPS 204, Table 2). The module
+exposes \code{keygen}, \code{sign} and \code{verify}. Signing is
+deterministic when no additional randomness is supplied, which is what makes
+the known-answer vectors in the self-test reproducible.
+
+\paragraph{Section 3: the support layer.} AES-256, GHASH, the GCM mode,
+HKDF-SHA384 and the canonicaliser. The canonicaliser implements RFC 8785
+restricted to the types the manifest uses --- integers, strings, booleans,
+null, lists and objects --- and rejects floating-point numbers outright.
+Object keys are ordered by their UTF-16 code units, as RFC 8785 requires.
+
+\paragraph{Section 4: the module shims.} The two embedded sources are
+compiled and executed into genuine module objects at import time and
+registered in \code{sys.modules} under the names \code{mlkem768} and
+\code{mldsa65}, so that their internal cross-references resolve exactly as
+they would in a normal package. A \code{linecache} entry is installed for
+each, so that a traceback raised inside one of them shows the offending
+source line rather than a bare filename.
+
+\paragraph{Section 5: the protocol layer.} The manifest, the sealing
+operation, the verification operation, the keyring, the nonce ledger and the
+in-toto export. This is the part of the file that the protocol defines and
+the part that a deployment would keep.
+
+\paragraph{Section 6: the command line.} Seven subcommands over
+\code{argparse}, described in Chapter~\ref{ch:cli}.
+
+\section{The AEAD and the key derivation}
+\label{sec:aead}
+
+The encryption key is derived once, in one place:
+$$K_{\enc} = \mathsf{HKDF\text{-}SHA384}\bigl(\mathrm{salt} = n,\
+\mathrm{ikm} = \mathrm{ss},\ \mathrm{info} = \text{QBAP-v1|enc},\
+L = 32\bigr),$$
+where \code{n} is the 32-byte context nonce carried in the manifest and
+\code{ss} is the ML-KEM shared secret. Three details are worth stating
+plainly, because each of them is a decision that the code makes and the
+standard does not.
+
+First, the salt is the context nonce and not the AEAD nonce. The AEAD nonce
+is a separate 12-byte value, generated independently and stored in the
+manifest. The context nonce is the protocol's transaction identifier: it is
+what the replay ledger records, and it is what makes two bundles from the
+same attester distinguishable. Using it as the derivation salt means the
+derived key changes whenever the transaction changes.
+
+Second, the derivation takes a fixed label. A second label,
+\code{QBAP-v1|kem}, is declared in the module for a separate derivation
+from the shared secret itself; the current scheme does not use it, because
+the current scheme needs one key and not two.
+
+Third, the associated data is the canonical manifest bytes and nothing
+else: the bytes of \code{canonical\_json(header)}, where \code{header} is
+the manifest without the ciphertext digest. The ciphertext digest is a function
+of the ciphertext, and the ciphertext is produced under a key derived from
+this very manifest, so including the digest in the associated data would
+reproduce the circularity that Chapter~\ref{ch:pure-python} discusses in a
+different setting. The digest is added to the manifest after the encryption
+and is covered by the signature.
+
+\section{The manifest and the canonicalisation layer}
+\label{sec:manifest}
+
+The manifest is a JSON object with five parts: the protocol version, the
+algorithm identifiers, the signer identity, the subject map and the context.
+The subject map carries one entry per bound artefact, each a name and a
+digest string of the form \code{sha384:<hex>}. The context carries the
+origin, the nonce, the issue time and the expiry.
+
+Two rules make the manifest safe to sign. The first is canonicalisation: the
+bytes that are signed are produced by RFC 8785, so a signer and a verifier
+that agree on the manifest agree on the bytes. The second is refusal. The
+parser \code{loads\_strict} installs an \code{object\_pairs\_hook} that raises
+on a duplicate member name, because RFC 8785, Section 3.2.3 forbids a JSON
+text carrying the same name twice, and because Python's \code{json} module
+keeps the last occurrence where another parser might keep the first. A
+verifier that accepted both readings would have two different manifests and
+one signature.
+
+The four subjects are required, not optional. \code{seal} refuses to produce
+a bundle whose subject map omits a required entry, and \code{verify\_manifest}
+refuses to accept one; the failure message begins with the words
+\texttt{MISSING BINDING} and names the subjects that are missing.
+
+\section{Sealing and verifying}
+\label{sec:operations}
+
+\code{seal} builds the header, encapsulates to the recipient's ML-KEM
+encapsulation key, derives \code{K\_enc}, encrypts with AES-256-GCM under
+the canonical header as associated data, adds the ciphertext digest to the
+manifest, signs the canonical manifest with ML-DSA-65 and returns a bundle
+of four fields: the envelope version, the manifest, the base64 ciphertext
+and the base64 signature.
+
+\code{verify\_manifest} performs five checks in a fixed order: the ML-DSA-65
+signature over the canonical manifest, the expiry against the caller's
+clock, the freshness of the nonce in the ledger, the ciphertext digest, and
+finally the AEAD open, which is the step that enforces the four-way
+binding. The order matters. The nonce is recorded only after every check has
+passed, so a corrupted bundle cannot burn a legitimate nonce and deny the
+real transaction its right to be accepted.
+
+\section{The keyring and the nonce ledger}
+\label{sec:keyring}
+
+The \code{Keyring} holds two kinds of material: the recipient's ML-KEM key
+pair and the signer's ML-DSA key pair. Its \code{trust\_anchor()} method
+returns what a verifier needs and nothing more: the signers' public keys,
+and the recipient's decapsulation key, without which the payload cannot be
+opened. The signer's private key is excluded.
+
+The \code{NonceLedger} is a set of nonce strings, optionally backed by a
+file so that it survives across runs. It offers \code{check},
+\code{record} and \code{check\_and\_record}.
+
+\section{The public API}
+\label{sec:api}
+
+Six functions carry the protocol. Their signatures are the interface a
+deployment would keep when the arithmetic underneath is replaced:
+
+\begin{codeblock}
+seal(plaintext, *, software=None, model=None, origin,
+     keyring, signer_id=None, nonce=None, expires_in=3600,
+     now=None, extra_context=None,
+     require_subjects=("software", "model")) -> dict
+
+verify_manifest(bundle, trust, *, now=None, ledger=None,
+     require_subjects=("software", "model"), expected_algs=None,
+     software=None, model=None) -> (manifest, plaintext)
+
+to_in_toto(bundle, sign_sk=None, trust=None,
+     signature_payload_type="application/vnd.in-toto+json") -> dict
+
+verify_in_toto(envelope, dsa_pk) -> bool
+
+check_artifacts(manifest, software=None, model=None,
+     require_subjects=("software", "model")) -> None
+
+loads_strict(text) -> object
+\end{codeblock}
+
+\code{seal} produces a bundle and \code{verify\_manifest} consumes one,
+returning the manifest and the recovered plaintext or raising
+\code{QbapError}. \code{to\_in\_toto} renders a bundle as an in-toto
+Statement v1 in a DSSE envelope; it refuses to emit an unsigned envelope,
+and it refuses to export a bundle that does not verify. \code{verify\_in\_toto}
+checks a DSSE signature over \texttt{PAE(payloadType, payload)} the way a
+standard DSSE verifier would. \code{check\_artifacts} compares the digests
+in a verified manifest against the files the verifier actually holds; it closes the gap between
+"these bytes were signed" and "these bytes are installed". \code{loads\_strict} is the parser that rejects
+duplicate member names.
+
+\section{How the file is assembled}
+\label{sec:assembly}
+
+The published file is generated from five sources: \code{mlkem768.py},
+\code{mldsa65.py}, \code{qbap\_support.py}, \code{qbap\_proto.py} and
+\code{qbap\_cli.py}. The assembly step does four things. It strips the
+module docstring from each part and keeps its imports; it renames the support
+functions with a \code{\_sup\_} prefix, so that \code{canonical\_json} in the
+support part cannot collide with \code{canonical\_json} in the protocol part;
+it wraps the two primitive modules in raw string literals, which makes them
+embeddable without any escaping of their own; and it rewrites the import
+statements of the protocol layer and the command line into plain references,
+because in a single file those names are already in scope.
+
+\section{What a reader would otherwise have to reverse-engineer}
+\label{sec:decisions}
+
+Five decisions in the file are not derivable from the standards and are not
+part of the protocol specification, because they belong to the
+implementation rather than to the scheme.
+
+\begin{enumerate}
+\item The associated data is the manifest header without the ciphertext
+digest, and the signature covers the manifest with it: two different byte
+strings, for two different jobs, with the circularity avoided.
+\item The context nonce and the AEAD nonce are different values with
+different lengths and different jobs, and only the first is used as the
+derivation salt.
+\item The expiry is checked against a caller-supplied clock, and a bundle
+issued more than five minutes in the future is refused, so that a mis-set
+verifier clock does not silently widen the window.
+\item The signed \code{algs} field is compared against the algorithms the
+verifier is willing to use, so that a bundle cannot make a false claim
+about its own cryptography.
+\item The in-toto exporter verifies the bundle before re-signing it, because
+an exporter that signs unverified bundles is a signing oracle for
+attacker-supplied content.
+\end{enumerate}
+
+\begin{keytakeaways}
+\item The implementation is one file with no dependencies and no
+installation, and each of those constraints is a verification property
+rather than a convenience.
+\item The primitives --- ML-KEM-768 and ML-DSA-65 --- are embedded in pure
+Python; the protocol layer above them is the part a deployment keeps.
+\item The public API is six functions. Replacing the arithmetic underneath
+them means reimplementing \code{mlkem768} and \code{mldsa65}, and nothing
+else.
+\item The manifest is canonicalised with RFC 8785 and parsed with a loader
+that rejects duplicate member names, because the signed bytes must be the
+same bytes for every reader.
+\end{keytakeaways}
