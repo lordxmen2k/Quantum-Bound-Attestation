@@ -1643,7 +1643,7 @@ sys.modules["qbap_support"] = _qbap_support
 # ===========================================================================
 """QBAP protocol layer: manifest, seal, verify, open, in-toto export.
 
-Design basis: /workspace/qbap-design-review.md
+Design basis: research/design-review.md in the book repository
 Key binding rule: the four component digests are bound as AEAD Associated Data,
 never as key material. Key material comes from ML-KEM (FIPS 203).
 """

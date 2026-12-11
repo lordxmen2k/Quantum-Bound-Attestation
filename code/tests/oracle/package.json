@@ -1,0 +1,13 @@
+{
+  "name": "qbap-oracle",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent implementation (noble) used to cross-check code/qbap.py",
+  "scripts": {
+    "gen": "node gen.mjs"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "^0.5.4"
+  }
+}

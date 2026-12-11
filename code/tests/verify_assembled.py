@@ -1,10 +1,13 @@
-import importlib.util, json, sys
+import importlib.util, json, os, sys
 
-spec = importlib.util.spec_from_file_location("qbap_single", "/workspace/qbap.py")
+HERE = os.path.dirname(os.path.abspath(__file__))
+QBAP = os.path.join(os.path.dirname(HERE), "qbap.py")
+
+spec = importlib.util.spec_from_file_location("qbap_single", QBAP)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
-V = json.load(open("/workspace/.tmpwork/vectors.json"))
+V = json.load(open(os.path.join(HERE, "vectors.json")))
 def uh(s): return bytes.fromhex(s)
 
 kem = mod.mlkem768

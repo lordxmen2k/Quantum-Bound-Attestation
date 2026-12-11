@@ -2,7 +2,7 @@
 """Regression test for every finding in the adversarial review."""
 import copy, json, os, sys, tempfile
 
-sys.path.insert(0, "/workspace")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import qbap
 
 fails = []

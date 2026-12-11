@@ -17,7 +17,8 @@ import subprocess
 import sys
 import tempfile
 
-QBAP = "/workspace/qbap.py"
+QBAP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                  "qbap.py")
 fails = []
 
 
