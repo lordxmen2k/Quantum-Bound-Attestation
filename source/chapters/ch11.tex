@@ -1,11 +1,11 @@
 \chapter{Canonical Encoding: One Object, One Byte String}
 \label{ch:canonical}
 
-Every signature in this protocol is over a byte string. That byte string is the
-manifest, and the manifest is JSON. JSON has a property that most of the formats it is
+Every signature\idx{Signature} in this protocol is over a byte string. That byte string is the
+manifest\idx{Manifest}, and the manifest is JSON. JSON has a property that most of the formats it is
 compared with do not have: one object has many byte representations, and each of them
 is a perfectly legal document. A digest, meanwhile, is a statement about bytes and
-knows nothing about objects. Before a verifier can say anything about a signature over
+knows nothing about objects. Before a verifier\idx{Verifier} can say anything about a signature over
 a manifest, it has to know which bytes were signed. This chapter is about the rule that
 answers the question, and about the discipline that makes the rule enforceable.
 
@@ -203,7 +203,7 @@ The first is a canonical form: exactly one byte string for each object, defined 
 that independent implementations agree on it.
 
 The second is a distinguished one: the bytes that are signed, and the bytes that are
-hashed, and the bytes that are used as the associated data of the AEAD, must be the
+hashed, and the bytes that are used as the associated data\idx{Associated data} of the AEAD\idx{Authenticated encryption}, must be the
 canonical bytes and not the bytes that happened to arrive over the wire. A signature
 over a document that a verifier may re-serialise in six different ways is a signature
 over nothing.
@@ -233,7 +233,7 @@ units of the raw property name, escapes strings by the rules of Section 3.2.2.2,
 emits UTF-8, so the canonical bytes it produces are the canonical bytes the standard
 describes.
 
-The same canonical bytes are then used twice over: the ML-DSA signature covers
+The same canonical bytes are then used twice over: the ML-DSA\idx{ML-DSA} signature covers
 \code{canonical\_json(manifest)}, and the associated data of the AEAD is the canonical
 serialisation of the same manifest. Signer and verifier cannot disagree about what
 was signed, because neither of them is allowed to have an opinion.

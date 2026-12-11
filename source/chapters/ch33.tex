@@ -4,9 +4,9 @@
 \chapter{SLSA Provenance and the Subject Model}
 \label{ch:slsa}
 
-The in-toto framework defines no predicates of its own. It defines the shape a
+The in-toto\idx{in-toto} framework defines no predicates of its own. It defines the shape a
 predicate has to fit, and the most widely deployed predicate for that shape is
-SLSA provenance. A deployment whose bundles are to be read by the software
+SLSA\idx{SLSA} provenance\idx{Provenance}. A deployment whose bundles are to be read by the software
 supply-chain tooling therefore has to decide two things: what SLSA provenance
 says about its bundles, and what it does not.
 
@@ -31,7 +31,7 @@ where a model enters the picture. The resolved dependencies are the inputs of
 the build, each one a resource descriptor: the source archive, the base image,
 the compiler, the library the build linked against. The byproducts are a list
 of resource descriptors as well, and they are where a build records the
-artefacts it produced alongside the one that is its subject. A training run
+artefacts it produced alongside the one that is its subject\idx{Subject}. A training run
 that produced both a bill of materials and a set of weights produces one of
 each, and the weights are a byproduct of that build rather than its subject.
 A deployment that wants to say where its weights came from is therefore
@@ -91,7 +91,7 @@ in-toto subject belongs, and the predicate holds the other two:
 
 \begin{codeblock}
 {
-  "_type": "https://in-toto.io/Statement/v1",
+  "\_type": "https://in-toto.io/Statement/v1",
   "subject": [ ... ],
   "predicateType": "https://slsa.dev/provenance/v1",
   "predicate": {
@@ -141,7 +141,7 @@ from an algorithm name to a hexadecimal value, not a single value, and a
 subject may carry more than one entry in it. The algorithm is therefore part
 of the identifier of the artefact: a consumer matches a subject by looking
 for a digest it can compute under a name it recognises. This protocol
-computes SHA-384 digests, and a subject that carries only a SHA-256 digest
+computes SHA-384\idx{SHA-384} digests, and a subject that carries only a SHA-256 digest
 is not the same subject to a consumer that computes SHA-384, however similar
 the two artefacts are. A subject with three entries is one claim about one
 artefact made in three ways; a consumer that supports one of the three has
@@ -151,12 +151,12 @@ checked nothing.
 \section{What the protocol adds, and where it does not fit}
 \label{sec:slsa-mapping}
 
-The relation between this book's four-way binding and SLSA's subject list is
+The relation between this book's four-way binding\idx{Binding, four-way} and SLSA's subject list is
 short, and it is worth stating without metaphor. SLSA lists what was built.
 This protocol binds what was built to what was executed and to what was
 encrypted. The two subjects that name artefacts --- the software digest and
 the model digest --- are the same kind of object as an SLSA subject, and they
-would slot into an SLSA statement unchanged. The origin and the ciphertext
+would slot into an SLSA statement unchanged. The origin\idx{Origin, transaction} and the ciphertext
 digest have no counterpart, because SLSA has nothing to say about either.
 
 The direction is different as well, and it is the reason the subject lists
@@ -170,7 +170,7 @@ other.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_slsa_map.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_slsa\_map.pdf}
 \caption{The protocol mapped onto SLSA provenance: which parts of the bundle
 become subjects, which become the predicate, and which are outside both.}
 \label{fig:slsa-map}
@@ -213,8 +213,8 @@ a predicate from carrying a nested provenance. It is also the shape to be
 careful with, because a consumer that knows the SLSA predicate type will not
 find it, and a consumer that knows only this book's predicate type has to be
 taught to parse a foreign object. The two statements cost two signatures and
-two envelopes, which for ML-DSA-65 is two signatures of 3309 bytes each; the
-nested form costs one signature and one envelope and a parser that knows two
+two envelopes, which for ML-DSA\idx{ML-DSA}-65 is two signatures of 3309 bytes each; the
+nested form costs one signature\idx{Signature} and one envelope and a parser that knows two
 schemas. Which is better depends on whether the deployment's consumers are
 more likely to be provenance tools or protocol-aware verifiers, and on nothing
 else.

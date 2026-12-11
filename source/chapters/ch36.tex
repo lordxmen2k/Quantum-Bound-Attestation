@@ -31,7 +31,7 @@ Operation & Measured cost, and the artefact produced \\
 ML-KEM-768 \code{keygen} & 3.7 ms; ek 1184 B, dk 2400 B \\
 ML-KEM-768 \code{encapsulate} & 4.6 ms; ct 1088 B, ss 32 B \\
 ML-KEM-768 \code{decapsulate} & 6.3 ms; ss 32 B \\
-ML-KEM-768 cycle & 14.7 ms; ct 1088 B \\
+ML-KEM\idx{ML-KEM}\idx{KEM}-768 cycle & 14.7 ms; ct 1088 B \\
 ML-DSA-65 \code{keygen} & 8.3 ms; pk 1952 B, sk 4032 B \\
 ML-DSA-65 \code{sign} & 21.3 ms; signature 3309 B \\
 ML-DSA-65 \code{verify} & 10.3 ms; signature 3309 B \\
@@ -39,10 +39,18 @@ ML-DSA-65 \code{verify} & 10.3 ms; signature 3309 B \\
 \end{tabularx}
 \end{table}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_perf.pdf}
+\caption{The measured cost of the post-quantum operations in interpreted
+Python, against the size of the artefacts they produce.}
+\label{fig:perf}
+\end{figure}
+
 Two features of the table need explanation, because they are properties of
 the algorithms rather than of the interpreter.
 
-The first is the signing figure. A signature is not a single computation but
+The first is the signing figure. A signature\idx{Signature} is not a single computation but
 a loop: the signer proposes a mask, and if the resulting response fails one
 of the three bounds that FIPS 204 imposes on it, the mask is rejected and a
 new one is proposed. The cost of a signature is therefore the cost of one
@@ -51,7 +59,7 @@ iterations is a property of the message. The 21.3 milliseconds in the table
 is the cost of a signature whose first proposal is accepted. Over a sample of
 random messages the number of rounds ranged from one to sixteen, the median
 signature took 44.9 milliseconds, and the slowest observed took 308
-milliseconds. A verifier is unaffected by this: the number of rounds is a
+milliseconds. A verifier\idx{Verifier} is unaffected by this: the number of rounds is a
 property of the signing run and does not appear in the signature.
 
 The second is that verification is cheaper than signing by a factor of
@@ -63,7 +71,7 @@ Putting the two halves together, one \code{seal} through the protocol layer
 costs a median of 59 milliseconds and one \code{verify\_manifest} a median of
 22 milliseconds, and the bundle they exchange is 6788 bytes of JSON for a
 51-byte payload. The symmetric work is negligible by comparison: the
-AES-256-GCM open of that payload, and the SHA-384 digests of the manifest,
+AES-256-GCM\idx{GCM} open of that payload, and the SHA-384\idx{SHA-384} digests of the manifest\idx{Manifest},
 together account for a small fraction of a millisecond. Everything that
 matters in the cost is lattice arithmetic.
 
@@ -73,10 +81,10 @@ matters in the cost is lattice arithmetic.
 Profiling the three operations with \code{cProfile} gives a consistent
 answer, and it is the answer the structure of the algorithms predicts.
 
-\paragraph{The number theoretic transform.} Both primitives work in the
+\paragraph{The number theoretic transform\idx{NTT}.} Both primitives work in the
 ring of degree-256 polynomials, and both multiply in that ring by way of a
 transform. ML-KEM's transform has seven stages of 128 butterflies each, so
-896 butterfly operations; ML-DSA's has eight stages and 1024. A butterfly is
+896 butterfly operations; ML-DSA\idx{ML-DSA}'s has eight stages and 1024. A butterfly is
 a multiplication, two modular reductions and two list assignments. In
 interpreted Python each of those is a sequence of bytecode dispatches, and
 the multiplication is on integers that do not fit in a machine word.
@@ -95,7 +103,7 @@ inverse, which is what the instrumented run reports.
 
 \paragraph{The polynomial arithmetic.} What remains is the arithmetic on
 the transformed coefficients: the pointwise products and their sums, the
-compression and decompression of the eleven and four-bit encodings, and the
+compression\idx{Compression} and decompression of the eleven and four-bit encodings, and the
 bit packing of the response. In ML-KEM the base multiplication dominates
 this part: multiplying two transformed polynomials is 128 iterations of four
 multiplications and two reductions each. A full ML-KEM-768 cycle performs
@@ -108,7 +116,7 @@ taking three bytes at a time from a SHAKE128 stream and reading them as two
 twelve-bit candidates, keeping a candidate when it is below the modulus; the
 acceptance rate is 3329 out of 4096, so that a polynomial of 256
 coefficients needs about 315 candidates. The small-error polynomials are
-drawn by the centred binomial distribution, which requires the byte string
+drawn by the centred binomial\idx{CBD, centred binomial} distribution, which requires the byte string
 to be expanded into bits first, one bit at a time, and then read in groups:
 that bit expansion is 11 per cent of the key-establishment cycle on its own.
 ML-DSA's matrix sampling is cheaper in appearance but not in practice, since
@@ -128,7 +136,7 @@ single core, which is ample for a control-plane exchange and useless for a
 data plane. The self-test, which performs nineteen checks including several
 key generations, signatures and verifications, completes in under a second;
 the demonstration, which performs a full sealing, a verification, nine
-tamper cases and an in-toto export, completes in a few seconds. Neither
+tamper cases and an in-toto\idx{in-toto} export, completes in a few seconds. Neither
 figure is a performance claim. They are the reason the validation suite can
 be run as part of ordinary development rather than as an occasional event.
 
@@ -168,7 +176,7 @@ answer is much larger than the cost of a slow answer, and the
 implementation is written to make the wrong answer cheap to find.
 
 The second reason is structural. The arithmetic is the part that is
-replaceable. The manifest, the canonicalisation, the key schedule, the
+replaceable. The manifest, the canonicalisation, the key schedule\idx{Key derivation}, the
 verification order, the ledger and the in-toto export are the protocol,
 and they are the same whether the multiplication underneath is interpreted
 or compiled. Keeping the expensive part separable is what makes the

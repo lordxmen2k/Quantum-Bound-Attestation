@@ -4,8 +4,8 @@
 \chapter{Verification}
 \label{ch:verification}
 
-Verification takes a bundle and a trust anchor and produces either a plaintext
-and a manifest, or an error. This chapter walks the operation in the order the
+Verification takes a bundle and a trust anchor\idx{Trust anchor} and produces either a plaintext
+and a manifest\idx{Manifest}, or an error. This chapter walks the operation in the order the
 reference implementation performs it, and says at each step what an adversary
 gains by getting past it.
 
@@ -18,11 +18,11 @@ protocol version. The manifest is present, is an object, and carries the
 expected version.
 
 \item \textbf{Algorithms.} The manifest's \code{algs} member is compared, by
-equality, against the set the verifier is willing to use. A bundle that
-declares anything else is rejected here, before its signature is even checked.
+equality, against the set the verifier\idx{Verifier} is willing to use. A bundle that
+declares anything else is rejected here, before its signature\idx{Signature} is even checked.
 
-\item \textbf{Subjects.} The required subject entries are present. A
-manifest that omits the software or the model is rejected.
+\item \textbf{Subjects.} The required subject\idx{Subject} entries are present. A
+manifest that omits\idx{Omission} the software or the model is rejected.
 
 \item \textbf{Signer.} The signer identifier is looked up in the trust
 anchor. An identifier that is not in the anchor is rejected, and the public
@@ -34,15 +34,15 @@ bytes of the manifest.
 \item \textbf{Clock.} The bundle must not have expired, and its issue time
 must not be implausibly in the future.
 
-\item \textbf{Freshness.} If a nonce ledger is in use, the context nonce must
+\item \textbf{Freshness.} If a nonce\idx{Nonce} ledger is in use, the context nonce must
 not already be recorded.
 
 \item \textbf{Ciphertext digest.} The digest of the received ciphertext must
 equal the digest recorded in the signed manifest.
 
-\item \textbf{Open.} The KEM ciphertext is decapsulated with the verifier's
-decapsulation key, the key is derived, and the AEAD ciphertext is opened with
-the associated data set to the canonical bytes of the manifest without the
+\item \textbf{Open.} The KEM\idx{KEM} ciphertext is decapsulated with the verifier's
+decapsulation key, the key is derived, and the AEAD\idx{Authenticated encryption} ciphertext is opened with
+the associated data\idx{Associated data} set to the canonical bytes of the manifest without the
 ciphertext digest.
 
 \item \textbf{Artefacts.} If the verifier holds the software or the model
@@ -53,7 +53,7 @@ artefact, its actual digest is compared with the digest the manifest records.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_verify_flow.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_verify\_flow.pdf}
 \caption{The verification operation. Each step is a gate, and the order is
 specified: the cheap and the decisive checks come before the expensive ones,
 and nothing is recorded until everything has passed.}
@@ -139,7 +139,7 @@ own copies.
 Verification returns the manifest and the plaintext, and on failure it raises
 an error whose message names the check that failed. It does not return a
 boolean, because the set of assertions that a bundle satisfies is more
-informative than a single flag, and a relying party that cares about one
+informative than a single flag, and a relying party\idx{Relying party} that cares about one
 component should be able to learn about it.
 
 The errors are named for what they are: \code{SIGNATURE INVALID},

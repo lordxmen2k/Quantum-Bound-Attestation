@@ -6,9 +6,9 @@
 
 Four things are missing, and it is better to say so plainly than to let a
 reader discover them in production. A compromised signing key cannot be
-withdrawn. A verifier cannot learn that a bundle was withheld, or that a
+withdrawn. A verifier\idx{Verifier} cannot learn that a bundle was withheld, or that a
 second bundle was issued under the same key. The software and the model are
-bound into the manifest, but neither is signed by its own authority. And
+bound into the manifest\idx{Manifest}, but neither is signed by its own authority. And
 the protocol, which binds four components together, does not decide whether
 the combination is one that should be admitted at all.
 
@@ -22,16 +22,16 @@ protocol's job.
 \section{No revocation}
 \label{sec:no-revocation}
 
-The trust anchor in this protocol is a pinned public key. The verifier
+The trust anchor\idx{Trust anchor} in this protocol is a pinned public key. The verifier
 decides, once, which signer it believes, and from then on every bundle that
-carries a valid signature under that key is accepted until the bundle
+carries a valid signature\idx{Signature} under that key is accepted until the bundle
 expires. If the signing key is compromised, there is no mechanism that says
 so. The key cannot be withdrawn, rotated or marked stale, and every bundle
 signed before the compromise remains valid until the moment it expires.
 
 The expiry field bounds the damage of one forged bundle and not the damage
-of a stolen key. A forger who holds the key does not replay an old bundle;
-it mints a new one, with a fresh nonce, a fresh issue time and a fresh
+of a stolen key. A forger who holds the key does not replay\idx{Replay} an old bundle;
+it mints a new one, with a fresh nonce\idx{Nonce}, a fresh issue time and a fresh
 expiry an hour away, and that bundle is as good as any other. The one-hour
 default is therefore not a mitigation for a compromised key. It is a
 mitigation for a bundle that was stolen, and the difference between the two
@@ -58,7 +58,7 @@ attestations that exist. Equivocation --- signing two different manifests
 under one key --- is undetectable, because each of the two bundles is
 individually valid and the verifier never sees both.
 
-A transparency log would change that. The manifest digest is anchored in an
+A transparency log\idx{Transparency log} would change that. The manifest digest is anchored in an
 append-only log, the log returns an inclusion proof, and the verifier
 checks that proof when it checks the bundle. Two properties follow. The
 verifier can require that the bundle it is checking was published, which
@@ -82,7 +82,7 @@ The software digest and the model digest are bound into the manifest, and
 the manifest is signed once, by the manifest's signer. The consequence is
 that the manifest's signer vouches for the combination rather than for each
 part: there is one signature over one object, and it says that these two
-digests and this origin and this ciphertext travel together. It does not say
+digests and this origin\idx{Origin, transaction} and this ciphertext travel together. It does not say
 that the software authority approved the software, or that the model
 authority approved the model, because no such signature exists to check.
 
@@ -97,7 +97,7 @@ the model separately under their own keys, so that each can be revoked
 independently and each has its own trust anchor, then sign the manifest
 with a third key that asserts the combination.
 
-The shape of the fix is specific. Each subject entry carries its own
+The shape of the fix is specific. Each subject\idx{Subject} entry carries its own
 signature and a key identifier that says which authority made it. The
 manifest references those signatures rather than replacing them, so that a
 verifier can check the manifest and then check each component against the
@@ -120,7 +120,7 @@ that the signer asserts, and the signature makes the assertion durable. But
 a digest of an origin string, and a signature over one, prove that somebody
 wrote that string; they prove nothing about who holds the origin or where
 the computation ran. An origin that is meant to be more than a label needs
-attestation evidence: a hardware quote from a platform that the relying
+attestation\idx{Attestation} evidence: a hardware quote from a platform that the relying
 party already trusts, or an identity token issued by the deployment's own
 identity system. The protocol can carry such evidence as a subject and
 bind it exactly as it binds the other three, but it cannot manufacture it.
@@ -138,7 +138,7 @@ and OMB Memorandum M-26-15, which require key establishment by 31 December
 2030 and digital signatures by 31 December 2031. Whether a bundle is
 acceptable in a given year is a policy question with a date attached, and
 the protocol supplies the evidence that the policy is written against:
-ML-KEM-768 and ML-DSA-65 both sit in security category 3 in the tables of
+ML-KEM\idx{ML-KEM}\idx{KEM}-768 and ML-DSA\idx{ML-DSA}-65 both sit in security category\idx{Security category} 3 in the tables of
 that report.
 
 \section{What the four gaps have in common}
@@ -166,13 +166,13 @@ cheap.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_gap_bridge.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_gap\_bridge.pdf}
 \caption{The four gaps in the protocol, and the mechanism that closes each.}
 \label{fig:gap-bridge}
 \end{figure}
 
 \begin{commonmyths}
-\item \textbf{The protocol is insecure because it has no revocation.}
+\item \textbf{The protocol is insecure because it has no revocation\idx{Revocation}.}
 Revocation is a key-lifecycle service, and the protocol was specified as a
 binding scheme. What the protocol does provide is the expiry field, which
 bounds the value of a bundle that was copied, and the algorithm identifiers,

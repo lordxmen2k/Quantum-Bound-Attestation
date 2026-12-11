@@ -8,17 +8,17 @@ RFC 9334 separates three roles, and a protocol that confuses them acquires
 subtle failures. This chapter states the three roles in the terms that RFC 9334
 uses, and then says what each one needs from the protocol this book specifies.
 
-\emph{The attester} is the entity whose state is being described. It produces
+\emph{The attester\idx{Attester}} is the entity whose state is being described. It produces
 evidence. In the deployments this book is about, the attester is the process
 that holds the sealed payload and the signing key.
 
-\emph{The verifier} is the entity that evaluates the evidence against a
+\emph{The verifier\idx{Verifier}} is the entity that evaluates the evidence against a
 reference value and produces a result. The verifier holds public keys and
 reference values. It does not hold the signing private key, and a design in
 which it does has turned the verifier into a second attester, which changes
-what the signature means.
+what the signature\idx{Signature} means.
 
-\emph{The relying party} is the entity that consumes the result and takes an
+\emph{The relying party\idx{Relying party}} is the entity that consumes the result and takes an
 action. The relying party may be the verifier itself, but the separation
 matters because the verifier's job is to evaluate and the relying party's job
 is to decide, and the decision is often the thing that carries legal or
@@ -26,7 +26,7 @@ financial weight.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_roles.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_roles.pdf}
 \caption{The three roles. The attester produces evidence; the verifier
 evaluates it against reference values and produces a result; the relying party
 acts on the result.}
@@ -41,14 +41,14 @@ one is a place where a protocol can be made to fail open.
 
 First, the verifier \emph{establishes a reference value} for the thing being
 verified: the expected software digest, the expected model digest, the expected
-origin, and the trust anchor for the signature. Reference values are the hard
+origin\idx{Origin, transaction}, and the trust anchor\idx{Trust anchor} for the signature. Reference values are the hard
 part. A verifier that will accept any software digest is not verifying the
 software. The reference values come from somewhere --- a configuration file, a
 policy engine, a registry --- and where they come from is a deployment question
 that no amount of cryptography answers.
 
 Second, the verifier \emph{evaluates the evidence}: it checks the signature
-against the trust anchor, checks that the signed manifest contains the expected
+against the trust anchor, checks that the signed manifest\idx{Manifest} contains the expected
 digests, checks freshness, and checks that the ciphertext opens under the key it
 established.
 
@@ -97,7 +97,7 @@ shared --- is trusting a key that is in the verifier's possession.
 
 The correct arrangement is the boring one. The attester holds the signing
 private key and the sealed payload's encryption capability. The verifier holds
-the public key, the reference values, and the decapsulation key that the KEM
+the public key, the reference values, and the decapsulation key that the KEM\idx{KEM}
 protocol produced. The verifier's output is a result, and the result is
 attributable to the attester because the attester is the only party that could
 have produced the bundle.

@@ -6,8 +6,8 @@
 
 The adversarial review found three failures that were serious, and the
 seriousness of the third was not in what it broke but in what it gave away.
-The in-toto export of the reference implementation could be used to obtain a
-valid signature over a manifest of the caller's choosing, whether or not
+The in-toto\idx{in-toto} export of the reference implementation could be used to obtain a
+valid signature\idx{Signature} over a manifest\idx{Manifest} of the caller's choosing, whether or not
 that manifest was one the protocol would ever accept. The component that
 could do this was not a bug in the signature scheme, and not a bug in the
 binding. It was a component with two capabilities, of which one was used
@@ -23,16 +23,16 @@ asked questions: it leaks a little information per query, it must be
 available to the adversary's queries, and it never hands over anything that
 the adversary could reuse.
 
-A \emph{signing oracle} is a component that produces signatures on demand
+A \emph{signing oracle\idx{Signing oracle}} is a component that produces signatures on demand
 for material supplied by its caller. The difference is not one of degree. A
 verification oracle returns a bit; a signing oracle returns a complete
-artefact, and the artefact is one that every downstream verifier will accept,
-because it carries a valid signature made under a key that the trust anchor
+artefact, and the artefact is one that every downstream verifier\idx{Verifier} will accept,
+because it carries a valid signature made under a key that the trust anchor\idx{Trust anchor}
 recognises.
 
 That artefact is exactly what the attacker wants, and this is worth spelling
 out. The purpose of the trust anchor is to let any party check a signature
-without meeting the signer. An attacker who cannot forge an ML-DSA-65
+without meeting the signer. An attacker who cannot forge an ML-DSA\idx{ML-DSA}-65
 signature can still ask for one, and if there is a component that will ask
 for one on the attacker's terms, the forgery problem is replaced by a
 service problem. No key is exfiltrated. Nothing is brute-forced. The
@@ -47,8 +47,8 @@ access to the component that holds it. And its output is public: the
 signature is meant to be published, so an oracle does not even require the
 adversary to be trusted with anything.
 
-One detail of the export sharpens the point. A DSSE signature covers the
-pre-authentication encoding of the payload, not the payload bytes: the
+One detail of the export sharpens the point. A DSSE\idx{DSSE} signature covers the
+pre-authentication encoding\idx{PAE} of the payload, not the payload bytes: the
 encoder prepends the type and the length of the payload type, and the length
 of the payload, and the signature is made over that construction. The review
 checked the distinction directly and it held: a signature over the
@@ -60,7 +60,7 @@ ecosystem expects, which is why the oracle's output passed inspection.
 \label{sec:how-the-export-became-an-oracle}
 
 The in-toto export exists because the design review asked for a profile over
-existing provenance tooling rather than a new format: the same four-way
+existing provenance\idx{Provenance} tooling rather than a new format: the same four-way
 binding, expressed as an in-toto Statement v1 inside a DSSE envelope, so
 that consumers which already understand in-toto statements and DSSE
 signatures can check the result without learning anything new. The export is
@@ -90,11 +90,11 @@ own in-toto verifier confirms it. The bundle that the protocol rejects is
 handed back with a fresh, valid signature over the attacker's manifest, in
 the format that downstream tooling is built to accept. Any service that
 offers the export step to bundles it did not produce is, in effect, an
-attestation authority.
+attestation\idx{Attestation} authority.
 
 The impact follows from what the exported statement is for. A provenance
-consumer that receives this envelope reads the origin, the expiry and the
-subject digests out of the predicate, and the DSSE signature out of the
+consumer that receives this envelope reads the origin\idx{Origin, transaction}, the expiry and the
+subject\idx{Subject} digests out of the predicate, and the DSSE signature out of the
 envelope, and concludes that some signer vouched for that combination. In
 this case the signer vouched for nothing at all: it signed a statement it
 had never checked, and the check that would have rejected it was available
@@ -154,7 +154,7 @@ bundle without a check. That is not an oversight to be papered over: the
 capability to sign is in the hands of the caller by construction, and the
 library cannot prevent a holder of that capability from using it. What the
 library can do, and now does, is make the safe path the easy one and make
-the unsafe path require a deliberate omission.
+the unsafe path require a deliberate omission\idx{Omission}.
 
 \section{The rule and its corollary}
 \label{sec:the-rule-and-its-corollary}

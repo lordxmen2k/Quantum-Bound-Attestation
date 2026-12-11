@@ -5,17 +5,17 @@
 
 Two compositions of an encryption scheme and a MAC are common. In encrypt-then-MAC the ciphertext is produced first and the tag is computed over the ciphertext,
 \[
-  \ct = \enc_{k_1}(m), \qquad t = \mac_{k_2}(\ct),
+  \ct = \enc\_{k\_1}(m), \qquad t = \mac\_{k\_2}(\ct),
 \]
 and the output is the pair $(\ct, t)$. Decryption recomputes the tag over the received ciphertext, compares it, and decrypts only if it matches. In the other order, encrypt-and-MAC, the tag is computed over the plaintext and the pair is encrypted, as SSH does; the receiver must decrypt before it can check the tag, and the security argument is weaker.
 
 Encrypt-then-MAC is preferable for three reasons. First, the MAC covers exactly the bytes the attacker can modify, so the check is of the ciphertext rather than of a plaintext that has not been recovered. Second, the composition is clean: if the encryption is IND-CPA secure and the MAC is a secure MAC with unique tags, the composition is IND-CPA secure and INT-CTXT secure, with an advantage bounded by the sum of the two component advantages. Third, the decryption routine never touches unauthenticated data, which closes the padding-oracle family of attacks that has repeatedly broken real protocols.
 
-Adding a second encryption layer, encrypting the ciphertext again and authenticating the result, buys nothing. The composition theorem already covers the composition of an IND-CPA-secure scheme with itself: the result is IND-CPA secure with an advantage no worse than that of the inner layer, and the tag already authenticates the whole ciphertext. What the outer layer does add is a second key to generate, store, rotate and destroy, a second key schedule, a second nonce to keep unique, and a second place for a configuration error: a cost with no security return.
+Adding a second encryption layer, encrypting the ciphertext again and authenticating the result, buys nothing. The composition theorem already covers the composition of an IND-CPA-secure scheme with itself: the result is IND-CPA secure with an advantage no worse than that of the inner layer, and the tag already authenticates the whole ciphertext. What the outer layer does add is a second key to generate, store, rotate and destroy, a second key schedule\idx{Key derivation}, a second nonce\idx{Nonce} to keep unique, and a second place for a configuration error: a cost with no security return.
 
 \section{The authenticated-encryption interface}
 
-An authenticated encryption scheme with associated data is a pair of algorithms,
+An authenticated encryption\idx{Authenticated encryption} scheme with associated data\idx{Associated data} is a pair of algorithms,
 \[
   \enc(k, n, \pt, \AAD) \longrightarrow \ct, \qquad
   \dec(k, n, \ct, \AAD) \longrightarrow \pt \text{ or a rejection},
@@ -24,20 +24,20 @@ where the key $k$ is secret, the nonce $n$ must not repeat under the same key, t
 
 The associated data is the reason the interface has four inputs and not three: the channel through which a sender states something about the ciphertext that the receiver must be able to check, and that both parties can see.
 
-The instance used in this book is AES-256-GCM: FIPS 197-upd1 gives AES-256 as $N_k = 8$, a 256-bit key, a 128-bit block and $N_r = 14$ rounds, and SP 800-38D supplies the mode, with a 96-bit nonce and a 128-bit tag. SP 800-38D's construction shows exactly what the associated data does. With $H = \mathrm{CIPH}_K(0_{128})$ and $J_0 = \mathrm{IV} \parallel 0^{31} \parallel 1$ for a 96-bit nonce,
+The instance used in this book is AES-256-GCM\idx{GCM}: FIPS 197-upd1 gives AES-256 as $N_k = 8$, a 256-bit key, a 128-bit block and $N_r = 14$ rounds, and SP 800-38D supplies the mode, with a 96-bit nonce and a 128-bit tag. SP 800-38D's construction shows exactly what the associated data does. With $H = \mathrm{CIPH}_K(0_{128})$ and $J_0 = \mathrm{IV} \parallel 0^{31} \parallel 1$ for a 96-bit nonce,
 \[
 \begin{aligned}
-  C &= \mathrm{GCTR}_K(\mathrm{inc32}(J_0), P)\\
-  S &= \mathrm{GHASH}_H(A \parallel 0^{v} \parallel C \parallel 0^{u} \\
-  &\qquad \parallel [\mathrm{len}(A)]_{64} \parallel [\mathrm{len}(C)]_{64})\\
-  T &= \mathrm{MSB}_t(\mathrm{GCTR}_K(J_0, S))
+  C &= \mathrm{GCTR}\_K(\mathrm{inc32}(J\_0), P)\\
+  S &= \mathrm{GHASH\idx{GHASH}}\_H(A \parallel 0^{v} \parallel C \parallel 0^{u} \\
+  &\qquad \parallel [\mathrm{len}(A)]\_{64} \parallel [\mathrm{len}(C)]\_{64})\\
+  T &= \mathrm{MSB}\_t(\mathrm{GCTR}\_K(J\_0, S))
 \end{aligned}
 \]
 the associated data $A$ appears in the input to GHASH, in the computation of the tag, and nowhere in the computation of the ciphertext: the ciphertext does not depend on the associated data except through the tag. That is the formal content of ``authenticated but not encrypted''. SP 800-38D, Tables 1 and 2, bound the nonce length, the associated data length and the plaintext length for each permitted tag length, and an implementation that fixes a 96-bit nonce and a 128-bit tag must respect those bounds.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_aead_diagram.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_aead\_diagram.pdf}
 \caption{An authenticated encryption scheme with associated data: the plaintext is encrypted, the associated data is authenticated but not encrypted, and both are covered by the tag.}
 \label{fig:aead-diagram}
 \end{figure}
@@ -54,7 +54,7 @@ Game $G_{\mathrm{real}}$:
 
 Game $G_{\mathrm{rand}}$ is identical, except that in step 2 the challenger returns a uniformly random string of the length of the real ciphertext and tag. The advantage of the adversary is
 \[
-  \Adv^{\aead}_{\mathcal{A}} = \left| \Prob[\mathcal{A} \text{ wins } G_{\mathrm{real}}] - \Prob[\mathcal{A} \text{ wins } G_{\mathrm{rand}}] \right|.
+  \Adv^{\aead}\_{\mathcal{A}} = \left| \Prob[\mathcal{A} \text{ wins } G\_{\mathrm{real}}] - \Prob[\mathcal{A} \text{ wins } G\_{\mathrm{rand}}] \right|.
 \]
 
 The associated data is visible in both games. That is the point of the definition, and it is where a protocol that puts secrets into the associated data is exposed. If the associated data were secret, the adversary would have to guess it. Since it is public, the adversary knows which associated data its forgery must be valid for, and the tag must bind it to the ciphertext.
@@ -71,18 +71,18 @@ The corollary the protocol uses is short: the question to ask of anything placed
 
 The tag is computed over a byte string, so two different byte strings that denote the same object produce two different tags.
 
-Two failure modes follow. If the sender canonicalises and the verifier does not, the verifier recomputes a different byte string, the tag check fails, and a valid bundle is rejected: a denial of service that a careful implementation reports as a generic authentication failure. If the verifier accepts any one of several encodings, the attacker can alter the bytes of the manifest while preserving its meaning, so that the signature check and the AEAD check disagree about what was signed. Canonicalisation removes the ambiguity by fixing one byte string per object.
+Two failure modes follow. If the sender canonicalises and the verifier\idx{Verifier} does not, the verifier recomputes a different byte string, the tag check fails, and a valid bundle is rejected: a denial of service that a careful implementation reports as a generic authentication failure. If the verifier accepts any one of several encodings, the attacker can alter the bytes of the manifest\idx{Manifest} while preserving its meaning, so that the signature\idx{Signature} check and the AEAD check disagree about what was signed. Canonicalisation removes the ambiguity by fixing one byte string per object.
 
 RFC 8785 exists for this purpose, and states the reason in its abstract: ``Cryptographic operations like hashing and signing need the data to be expressed in an invariant format so that the operations are reliably repeatable.'' The reference implementation canonicalises the manifest header before every use of it, as the input to the signature and as the associated data.
 
 \section{Why the four digests belong in the associated data}
 
-The protocol binds four things: the digest of a signed software artefact, the digest of a signed model, a transaction origin, and the encrypted data. The claim is that the digests belong in the associated data, and it needs an argument against the alternative and one for the placement.
+The protocol binds four things: the digest of a signed software artefact, the digest of a signed model, a transaction origin\idx{Origin, transaction}, and the encrypted data. The claim is that the digests belong in the associated data, and it needs an argument against the alternative and one for the placement.
 
 \textbf{Against the key.} The digests are public values. The software artefact is distributed, the model weights are downloaded, the origin is a public identifier. A key derived from them is derived mostly from public values, and three cases each fail:
 \begin{itemize}
-\item If the salt is transmitted or public, the whole key is computable by anyone holding the ciphertext and the manifest, and there is no confidentiality.
-\item If the salt is secret, the digests contribute no entropy, being deterministic functions of artefacts the adversary can download, and the scheme collapses to a pre-shared-key scheme.
+\item If the salt\idx{Salt} is transmitted or public, the whole key is computable by anyone holding the ciphertext and the manifest, and there is no confidentiality.
+\item If the salt is secret, the digests contribute no entropy\idx{Entropy}, being deterministic functions of artefacts the adversary can download, and the scheme collapses to a pre-shared-key scheme.
 \item If a digest of the ciphertext is in the key input, the construction is circular: the ciphertext does not exist until the key exists.
 \end{itemize}
 
@@ -96,14 +96,14 @@ So put the adversary in the game. Let $\mathcal{A}^{*}$ hold a bundle $(\ct, t, 
 
 The resolution is to order the operations and let the signature close the loop. The reference implementation does this:
 \begin{codeblock}
-aad = canonical_json(header)                        # software digest, model digest, origin, context
-ct = aes_gcm_encrypt(k_enc, nonce, plaintext, aad)  # AES-256-GCM, 96-bit nonce, 128-bit tag
+aad = canonical\_json(header)                        # software digest, model digest, origin, context
+ct = aes\_gcm\_encrypt(k\_enc, nonce, plaintext, aad)  # AES-256-GCM, 96-bit nonce, 128-bit tag
 manifest = dict(header)
-manifest["ciphertext_digest"] = digest_str(ct)    # SHA-384 of the ciphertext, after encryption
-signature = mldsa65.sign(canonical_json(manifest), sign_sk)
+manifest["ciphertext\_digest"] = digest\_str(ct)    # SHA-384 of the ciphertext, after encryption
+signature = mldsa65.sign(canonical\_json(manifest), sign\_sk)
 \end{codeblock}
 
-The manifest header, which carries the version, the algorithm identifiers, the signer identity, the two subject digests, the origin and the context, is canonicalised into the associated data, so the tag covers it. The ciphertext digest is computed after the encryption and added to the manifest, and the signature covers the manifest as a whole; the ciphertext digest is therefore bound to the associated data through the signature rather than through the tag.
+The manifest header, which carries the version, the algorithm identifiers, the signer identity, the two subject\idx{Subject} digests, the origin and the context, is canonicalised into the associated data, so the tag covers it. The ciphertext digest is computed after the encryption and added to the manifest, and the signature covers the manifest as a whole; the ciphertext digest is therefore bound to the associated data through the signature rather than through the tag.
 
 Each substitution is caught, and by a specific check:
 
@@ -118,14 +118,14 @@ SUBSTITUTION & WHAT CATCHES IT \\
 \hyphenpenalty=10000 a different software artefact or model & \hyphenpenalty=10000 the verifier's own comparison of the manifest digest with the artefact it holds. A verifier that never makes that comparison is trusting a name, not a binary. \\
 \hyphenpenalty=10000 a modified digest in the manifest header & \hyphenpenalty=10000 the associated data changes, so the tag check fails. \\
 \hyphenpenalty=10000 a modified ciphertext & \hyphenpenalty=10000 the tag check fails. \\
-\hyphenpenalty=10000 a modified manifest, header or ciphertext digest & \hyphenpenalty=10000 the ML-DSA-65 signature check fails. \\
+\hyphenpenalty=10000 a modified manifest, header or ciphertext digest & \hyphenpenalty=10000 the ML-DSA\idx{ML-DSA}-65 signature check fails. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Binding is not encrypting}
 
-The protocol has three jobs and one mechanism for each. Confidentiality of the payload: the encryption. Inseparability of the digests from the payload: the tag, acting on the associated data. Public, checkable evidence of provenance: the ML-DSA-65 signature over the manifest, which anyone can verify without a secret. Putting the digests in the associated data welds the third to the second: the bytes the signature commits to are the bytes the tag covers.
+The protocol has three jobs and one mechanism for each. Confidentiality of the payload: the encryption. Inseparability of the digests from the payload: the tag, acting on the associated data. Public, checkable evidence of provenance\idx{Provenance}: the ML-DSA-65 signature over the manifest, which anyone can verify without a secret. Putting the digests in the associated data welds the third to the second: the bytes the signature commits to are the bytes the tag covers.
 
 The distinction is easy to lose, and the loss is expensive. Binding a value means making it inseparable from the ciphertext; encrypting a value means hiding it. The four digests are public evidence that every participant and every auditor is entitled to see; they need to be bound, not hidden. The associated data is the AEAD's channel for binding without hiding, and that is why the digests go there.
 
@@ -134,7 +134,7 @@ Fix a manifest $M$, a key $k$ and a nonce $n$. Let $\mathcal{A}$ be an adversary
 \end{theorem}
 
 \begin{proof}
-The verifier's three checks are the three ways a bundle can be made to differ. A modified ciphertext or header fails the tag check, and the probability that the adversary produces a valid tag for associated data of its own making is its advantage in the AEAD game. A modified manifest fails the signature check, and the probability of producing a verifying signature is the advantage of the signature scheme, since ML-DSA-65 is unforgeable under chosen-message attack. A modified digest for an artefact the verifier holds fails its own comparison with the bytes it holds, except with the probability of a SHA-384 collision. The sum of the three bounds is the bound above. \hfill$\qedsym$
+The verifier's three checks are the three ways a bundle can be made to differ. A modified ciphertext or header fails the tag check, and the probability that the adversary produces a valid tag for associated data of its own making is its advantage in the AEAD game. A modified manifest fails the signature check, and the probability of producing a verifying signature is the advantage of the signature scheme, since ML-DSA-65 is unforgeable under chosen-message attack. A modified digest for an artefact the verifier holds fails its own comparison with the bytes it holds, except with the probability of a SHA-384\idx{SHA-384} collision. The sum of the three bounds is the bound above. \hfill$\qedsym$
 \end{proof}
 
 \begin{keytakeaways}

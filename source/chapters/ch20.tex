@@ -4,8 +4,8 @@
 \chapter{The Manifest}
 \label{ch:manifest}
 
-The manifest is the object that the signature covers and that the AEAD's
-associated data is computed from. This chapter goes through it field by field,
+The manifest\idx{Manifest} is the object that the signature\idx{Signature} covers and that the AEAD\idx{Authenticated encryption}'s
+associated data\idx{Associated data} is computed from. This chapter goes through it field by field,
 and states for each field why it is there and what an attacker gains by
 changing it.
 
@@ -16,7 +16,7 @@ The bundle wraps the manifest in a small envelope:
 
 \begin{codeblock}
 {
-  "qbap_version": "QBAP-v1",
+  "qbap\_version": "QBAP-v1",
   "manifest":     { ... },
   "ciphertext":   "<base64>",
   "signature":    "<base64>"
@@ -24,7 +24,7 @@ The bundle wraps the manifest in a small envelope:
 \end{codeblock}
 
 The envelope exists so that the protocol version can be stated outside the
-signed object as well as inside it. A verifier checks both, and a mismatch
+signed object as well as inside it. A verifier\idx{Verifier} checks both, and a mismatch
 between them is a rejection. The reason to check both is that a future version
 of the protocol may change the shape of the bundle while leaving the manifest
 recognisable, and a verifier that only looked inside the manifest would have no
@@ -59,7 +59,7 @@ rather than a hint. The reference implementation compares this member, as a
 whole and by equality, against the set it is configured to accept. It does not
 check that each algorithm is individually acceptable; it checks that the
 declared set is the expected set. A bundle that declares a different AEAD is
-rejected, and so is one that omits a member or adds one.
+rejected, and so is one that omits\idx{Omission} a member or adds one.
 
 This is stricter than it first appears, and deliberately so. The set of
 algorithms a deployment accepts is a property of the deployment, and the
@@ -82,10 +82,10 @@ The \code{subjects} member holds one entry per artefact:
 }
 \end{codeblock}
 
-The subject digest is computed over the artefact's bytes. The name is
+The subject\idx{Subject} digest is computed over the artefact's bytes. The name is
 descriptive and is not authenticated by anything except the signature that
 covers the whole manifest; it is there so that a human reading the bundle can
-tell which artefact is meant, and so that the in-toto export can produce a
+tell which artefact is meant, and so that the in-toto\idx{in-toto} export can produce a
 meaningful subject list.
 
 The two subjects are \emph{required} by default, and this is the second of
@@ -100,7 +100,7 @@ the model from the manifest.
 The fix is that both sealing and verification refuse to proceed unless the
 required subjects are present. The requirement is a parameter rather than a
 constant, so a deployment that binds only the model can say so, but the default
-is that the four-way binding is the whole point and is not optional.
+is that the four-way binding\idx{Binding, four-way} is the whole point and is not optional.
 
 \section{The context member}
 \label{sec:context-member}
@@ -111,27 +111,27 @@ The \code{context} member holds four fields and may hold others:
 "context": {
   "origin":     "https://tenant.example/region-a",
   "nonce":      "<base64, 32 bytes>",
-  "issued_at":  "2026-12-11T03:14:22Z",
-  "expires_at": "2026-12-11T04:14:22Z"
+  "issued\_at":  "2026-12-11T03:14:22Z",
+  "expires\_at": "2026-12-11T04:14:22Z"
 }
 \end{codeblock}
 
-\emph{The origin} is the transaction origin: whatever the deployment means by
-it --- a tenant identifier, a host, a session, a device attestation. It is
+\emph{The origin\idx{Origin, transaction}} is the transaction origin: whatever the deployment means by
+it --- a tenant identifier, a host, a session, a device attestation\idx{Attestation}. It is
 carried inside the signed manifest, so it cannot be changed without invalidating
 the signature, and inside the associated data, so it cannot be changed without
 invalidating the tag.
 
-\emph{The nonce} is 32 bytes of fresh randomness, generated with the operating
-system's cryptographic random source. It has three jobs. It is the salt of the
-key derivation, so that two bundles that share a key do not share an AEAD key.
-It is the identifier that the replay ledger records. And it is a source of
+\emph{The nonce\idx{Nonce}} is 32 bytes of fresh randomness, generated with the operating
+system's cryptographic random source. It has three jobs. It is the salt\idx{Salt} of the
+key derivation\idx{Key derivation}, so that two bundles that share a key do not share an AEAD key.
+It is the identifier that the replay\idx{Replay} ledger records. And it is a source of
 uniqueness for the manifest as a whole, since two manifests that differ in
 their nonce are different manifests.
 
 \emph{The issue and expiry times} bound the window in which the bundle is
 valid. The reference implementation accepts a bundle whose issue time is up to
-five minutes in the future, to tolerate clock skew between the attester and
+five minutes in the future, to tolerate clock skew between the attester\idx{Attester} and
 the verifier, and rejects a bundle whose expiry has passed.
 
 A note on the times: they are strings in a fixed format, and the format is
@@ -153,14 +153,14 @@ The \code{payload} member holds the two ciphertexts of the bundle:
 
 \begin{codeblock}
 "payload": {
-  "kem_ciphertext": "<base64, 1088 bytes for ML-KEM-768>",
-  "aead_nonce":     "<base64, 12 bytes>"
+  "kem\_ciphertext": "<base64, 1088 bytes for ML-KEM-768>",
+  "aead\_nonce":     "<base64, 12 bytes>"
 }
 \end{codeblock}
 
-The KEM ciphertext is the encapsulation of the verifier's public key under
-ML-KEM-768; it is what lets the verifier recover the shared secret. The AEAD
-nonce is the 96-bit nonce for AES-256-GCM. Both are covered by the associated
+The KEM\idx{KEM} ciphertext is the encapsulation of the verifier's public key under
+ML-KEM\idx{ML-KEM}-768; it is what lets the verifier recover the shared secret. The AEAD
+nonce is the 96-bit nonce for AES-256-GCM\idx{GCM}. Both are covered by the associated
 data and therefore by the signature, which means an attacker cannot substitute
 a different KEM ciphertext or a different AEAD nonce without invalidating
 both.
@@ -197,7 +197,7 @@ interpreted \\
 \code{algs} & The four algorithms, pinned by the signature and checked against
 the verifier's own configuration \\
 \code{signer\_id} & The key that signed the manifest, resolved through the
-trust anchor \\
+trust anchor\idx{Trust anchor} \\
 \code{subjects} & The software and model digests; both required by default \\
 \code{context} & The origin, the nonce, and the validity window \\
 \code{payload} & The KEM ciphertext and the AEAD nonce \\

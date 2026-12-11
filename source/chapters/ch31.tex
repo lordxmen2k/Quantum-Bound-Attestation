@@ -4,12 +4,12 @@
 \chapter{Exporting to in-toto Statement v1}
 \label{ch:intoto}
 
-Interoperability is not a courtesy. A bundle that only this book's own verifier
+Interoperability is not a courtesy. A bundle that only this book's own verifier\idx{Verifier}
 can read solves the cryptographic problem and creates an operational one: the
 consumer has to be written, the format has to be maintained, and every consumer
-that is not written is a consumer that cannot check anything. The in-toto
-attestation framework exists to make that unnecessary. It is a way of saying
-three things in one signed object: that a particular subject exists, that a
+that is not written is a consumer that cannot check anything. The in-toto\idx{in-toto}
+attestation\idx{Attestation} framework exists to make that unnecessary. It is a way of saying
+three things in one signed object: that a particular subject\idx{Subject} exists, that a
 particular function was run over it, and what that function asserts about the
 result.
 
@@ -50,11 +50,11 @@ The schema is short, and the specification states it exactly:
 
 \begin{codeblock}
 {
-  "_type": "https://in-toto.io/Statement/v1",
+  "\_type": "https://in-toto.io/Statement/v1",
   "subject": [
     {
       "name": "<NAME>",
-      "digest": {"<ALGORITHM>": "<HEX_VALUE>"}
+      "digest": {"<ALGORITHM>": "<HEX\_VALUE>"}
     },
     ...
   ],
@@ -70,7 +70,7 @@ specification is unambiguous that each element \emph{must} have a digest set,
 and that subjects are matched purely by digest regardless of content type. The
 \code{predicateType} field is required and is a URI that identifies the type
 of the predicate. The \code{predicate} field is optional: an unset predicate
-is treated the same as a set-but-empty one, and it may be omitted when the
+is treated the same as a set-but-empty one, and it may be omitted\idx{Omission} when the
 predicate type alone fully describes the claim.
 
 \begin{table}[H]
@@ -101,7 +101,7 @@ predicate type grows a field.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_intoto_anatomy.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_intoto\_anatomy.pdf}
 \caption{The parts of an in-toto Statement v1, with the four protocol digests
 mapped onto its subjects and its predicate.}
 \label{fig:intoto-anatomy}
@@ -112,7 +112,7 @@ mapped onto its subjects and its predicate.}
 
 The protocol binds four things. Three of them are artefacts and are named by
 digests: the software digest $S$, the model digest $M$, and the digest $D$ of
-the ciphertext that carries the payload. The fourth, the origin $O$, is not an
+the ciphertext that carries the payload. The fourth, the origin\idx{Origin, transaction} $O$, is not an
 artefact at all. It is a claim about a runtime context --- a tenant, a host, a
 session --- and it has no digest because there is no file to digest.
 
@@ -148,11 +148,11 @@ written to refuse.
 
 The projection is also lossy in a way that no amount of care removes. The
 Statement asserts that a set of subjects exists and that a predicate holds
-about them. It does not assert that the four digests were the associated data
-of an authenticated encryption scheme whose key came from ML-KEM; that fact
-lives in the manifest, and the manifest is referenced from the predicate
+about them. It does not assert that the four digests were the associated data\idx{Associated data}
+of an authenticated encryption\idx{Authenticated encryption} scheme whose key came from ML-KEM\idx{ML-KEM}\idx{KEM}; that fact
+lives in the manifest\idx{Manifest}, and the manifest is referenced from the predicate
 rather than inlined into the Statement. A generic in-toto consumer verifies
-the signature over the Statement and learns what the statement says. It does
+the signature\idx{Signature} over the Statement and learns what the statement says. It does
 not open the payload, and it therefore does not learn that the payload was
 sealed under those four digests. The binding proof stays where the protocol
 put it.
@@ -169,23 +169,23 @@ claim. The predicate carries the fields that a subject array cannot:
 "predicate": {
   "origin":           "https://tenant.example/region-a",
   "nonce":            "<base64, 32 bytes>",
-  "issued_at":        "2026-12-11T03:14:22Z",
-  "expires_at":       "2026-12-11T04:14:22Z",
+  "issued\_at":        "2026-12-11T03:14:22Z",
+  "expires\_at":       "2026-12-11T04:14:22Z",
   "algs":             { "hash": "SHA-384", "sig": "ML-DSA-65",
                          "kem": "ML-KEM-768", "aead": "AES-256-GCM" },
-  "signer_id":        "<identifier resolved through the trust anchor>",
-  "kem_ciphertext":   "<base64>",
-  "aead_nonce":       "<base64, 12 bytes>",
-  "manifest_signature": "<base64>"
+  "signer\_id":        "<identifier resolved through the trust anchor>",
+  "kem\_ciphertext":   "<base64>",
+  "aead\_nonce":       "<base64, 12 bytes>",
+  "manifest\_signature": "<base64>"
 }
 \end{codeblock}
 
-The origin is the runtime claim. The nonce and the two timestamps are the
+The origin is the runtime claim. The nonce\idx{Nonce} and the two timestamps are the
 freshness material: a Statement format has no slot for them, and a consumer
 that does not check them will accept a bundle that was sealed last year. The
 algorithm declaration travels with the statement so that a consumer knows how
 to interpret the bytes it has been given. The signer identifier is a pointer
-into the verifier's trust anchor. The two payload parameters and the manifest
+into the verifier's trust anchor\idx{Trust anchor}. The two payload parameters and the manifest
 signature are what allow the consumer to reach the protocol's own verification:
 the manifest signature is checked against the manifest, and the KEM ciphertext
 and the AEAD nonce are what the ciphertext is opened with.
@@ -223,7 +223,7 @@ computed from the verified manifest rather than from the bundle as it arrived.
 
 The operational consequence is a rule about the order of operations: the
 exporter verifies the bundle before it exports it. An exporter that signs a
-bundle it has not verified is an attestation-signing oracle. An adversary
+bundle it has not verified is an attestation-signing oracle\idx{Signing oracle}. An adversary
 hands it a bundle with a substituted origin, a substituted expiry and
 substituted subject digests, and receives a signature over the substitution,
 and the resulting envelope is indistinguishable from an honest one to any
@@ -238,9 +238,9 @@ The path for a consumer is short. It reconstructs the pre-authentication
 encoding and checks the signature against a key it resolves through its own
 trust anchor. It parses the Statement and checks that the predicate type is one
 it enforces. It matches the subjects by digest against the bytes it holds.
-It checks the expiry against a trusted clock and the nonce against a replay
+It checks the expiry against a trusted clock and the nonce against a replay\idx{Replay}
 set. And then it verifies the manifest signature and opens the payload, which
-is the step in which the four-way binding is actually enforced: the AEAD
+is the step in which the four-way binding\idx{Binding, four-way} is actually enforced: the AEAD
 accepts the ciphertext only if the associated data, and therefore the manifest,
 is the one the sealer used.
 
@@ -275,5 +275,5 @@ the AEAD binding, which stays in the manifest.
 \item The export must be verifiable by a third party who holds only the
 exporting public key, and it must not claim more than the protocol
 established. Both requirements are met by verifying the bundle before
-exporting it and signing the pre-authentication encoding.
+exporting it and signing the pre-authentication encoding\idx{PAE}.
 \end{keytakeaways}

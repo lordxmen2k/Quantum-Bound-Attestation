@@ -14,39 +14,39 @@ reading the source.
 
 The protocol has three objects and two operations.
 
-A \emph{subject entry} is a pair of strings: a name and a digest. The digest
+A \emph{subject\idx{Subject} entry} is a pair of strings: a name and a digest. The digest
 is written as an algorithm prefix, a colon, and lowercase hexadecimal, so that
 the algorithm that produced it travels with it: \code{sha384:d752c2...}. The
-reference implementation computes every subject digest with SHA-384, and a
-verifier that is willing to accept a different algorithm must say so
+reference implementation computes every subject digest with SHA-384\idx{SHA-384}, and a
+verifier\idx{Verifier} that is willing to accept a different algorithm must say so
 explicitly, because a digest string whose algorithm is not pinned is a digest
 of nothing in particular.
 
 A \emph{manifest} is a JSON object with six members. The \code{version}
 member names the protocol version. The \code{algs} member names the four
-algorithms in use --- the hash, the signature, the key encapsulation mechanism
-and the AEAD. The \code{signer_id} member names the key that signed it. The
+algorithms in use --- the hash, the signature\idx{Signature}, the key encapsulation\idx{KEM} mechanism
+and the AEAD. The \code{signer\_id} member names the key that signed it. The
 \code{subjects} member holds the software and model entries. The
 \code{context} member holds the origin, the nonce, and the issue and expiry
 times. The \code{payload} member holds the KEM ciphertext and the AEAD nonce.
-A seventh member, the \code{ciphertext_digest}, is added after the payload
+A seventh member, the \code{ciphertext\_digest}, is added after the payload
 has been encrypted.
 
 A \emph{bundle} is a JSON object with four members: the protocol version, the
-manifest, the ciphertext, and the signature. The signature is over the canonical
+manifest\idx{Manifest}, the ciphertext, and the signature. The signature is over the canonical
 bytes of the manifest.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_manifest_anatomy.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_manifest\_anatomy.pdf}
 \caption{The manifest, field by field. The shaded members are the ones the AEAD
-associated data covers; the whole manifest is what the signature covers.}
+associated data\idx{Associated data} covers; the whole manifest is what the signature covers.}
 \label{fig:manifest-anatomy}
 \end{figure}
 
 The two operations are \emph{sealing}, which produces a bundle from a plaintext
 and the four components, and \emph{verification}, which takes a bundle and a
-trust anchor and produces either a plaintext and a manifest or an error.
+trust anchor\idx{Trust anchor} and produces either a plaintext and a manifest or an error.
 
 \section{The trust anchor}
 \label{sec:trust-anchor}
@@ -54,7 +54,7 @@ trust anchor and produces either a plaintext and a manifest or an error.
 Verification is driven by a trust anchor, which is a JSON object holding the
 verifier's own key material and the set of signers it is willing to accept. It
 has two parts. The \code{recipient} part holds the decapsulation key for the
-KEM, which is the private key corresponding to the encapsulation key the attester
+KEM, which is the private key corresponding to the encapsulation key the attester\idx{Attester}
 used. The \code{signers} part maps a signer identifier to the public key under
 which that signer signs.
 
@@ -76,7 +76,7 @@ unpredictable to anybody else. The verifier's decapsulation key is what it
 holds.
 
 The signature authenticates the manifest. It is an \emph{integrity and
-attribution} mechanism: it is what makes the four digests, the origin, the
+attribution} mechanism: it is what makes the four digests, the origin\idx{Origin, transaction}, the
 algorithms and the expiry unforgeable. The attester's private key is what it
 holds.
 
@@ -102,10 +102,10 @@ version.
 6. The signature over the canonical manifest bytes verifies.
 7. The bundle has not expired, and was not issued implausibly far in the
    future.
-8. If a nonce ledger is in use, the context nonce has not been seen before.
+8. If a nonce\idx{Nonce} ledger is in use, the context nonce has not been seen before.
 9. The digest of the received ciphertext equals the digest recorded in the
    signed manifest.
-10. The AEAD ciphertext opens, with the associated data set to the canonical
+10. The AEAD\idx{Authenticated encryption} ciphertext opens, with the associated data set to the canonical
     bytes of the manifest without the ciphertext digest.
 11. If the verifier holds the software or model artefact, the digest recorded
     for it is compared with the artefact's actual digest.
@@ -141,7 +141,7 @@ origin and the encrypted payload are one unit, and exchanging any one of them
 invalidates the unit.
 
 The payload is confidential: it was sealed to a key established between the
-attester and the verifier with ML-KEM-768, and to nobody else.
+attester and the verifier with ML-KEM\idx{ML-KEM}-768, and to nobody else.
 
 The algorithms are as declared: the verifier checked them, rather than
 believing the bundle's own statement of them.

@@ -21,9 +21,9 @@ something the parties did not intend.
 
 \emph{Substitution} replaces one of the bound values with another value of
 the adversary's choosing. The structure of the statement is preserved: the
-bundle still carries four digests, still carries a nonce, still carries a
-signature. Only the content of one slot has changed. This is the attack that
-the AEAD's associated data was introduced to defeat.
+bundle still carries four digests, still carries a nonce\idx{Nonce}, still carries a
+signature\idx{Signature}. Only the content of one slot has changed. This is the attack that
+the AEAD\idx{Authenticated encryption}'s associated data\idx{Associated data} was introduced to defeat.
 
 \emph{Omission} removes one of the bound values from the statement. The
 structure is not preserved, and that is the point: the bundle now carries
@@ -45,7 +45,7 @@ bundle must remember which bundles have already been seen.
 \section{Substitution}
 \label{sec:substitution}
 
-Let $M$ be the manifest, and let $\mathsf{CB}(\cdot)$ denote the canonical
+Let $M$ be the manifest\idx{Manifest}, and let $\mathsf{CB}(\cdot)$ denote the canonical
 byte string that the implementation derives from it. The protocol places the
 canonical bytes in two places at once. They are the AEAD's associated data,
 and they are the message that the signer signs:
@@ -54,7 +54,7 @@ $$\AAD = \mathsf{CB}(M),
 \sigma = \sign\bigl(\mathsf{CB}(M),\ \sk\bigr).$$
 Both expressions are computed from the same object, so any change to the
 manifest reaches both. The four component digests, the algorithm
-identifiers, the origin, the nonce and the expiry are all members of $M$, so
+identifiers, the origin\idx{Origin, transaction}, the nonce and the expiry are all members of $M$, so
 any change to any of them changes $\mathsf{CB}(M)$.
 
 The AEAD's use of the associated data is defined in NIST SP 800-38D. The
@@ -63,9 +63,9 @@ together, and not over the ciphertext alone: with $A$ the associated data,
 $C$ the ciphertext, $\ell_A$ and $\ell_C$ the 64-bit encodings of their
 lengths, and $u$ and $v$ the padding that brings each of them to a block
 boundary, Section 6.5 computes
-$$S = \operatorname{GHASH}_H\bigl(A \,\|\, 0^{v} \,\|\, C \,\|\, 0^{u} \,\|\, \ell_A \,\|\, \ell_C\bigr),
+$$S = \operatorname{GHASH\idx{GHASH}}\_H\bigl(A \,\|\, 0^{v} \,\|\, C \,\|\, 0^{u} \,\|\, \ell\_A \,\|\, \ell\_C\bigr),
 \qquad
-T = \operatorname{MSB}_t\bigl(\operatorname{GCTR}_K(J_0, S)\bigr).$$
+T = \operatorname{MSB}\_t\bigl(\operatorname{GCTR}\_K(J\_0, S)\bigr).$$
 Changing the associated data changes $S$, changes the tag, and makes the
 open fail at the tag comparison.
 
@@ -86,9 +86,9 @@ tag is rejected by the ciphertext digest comparison.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_omission.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_omission.pdf}
 \caption{Omission: a bundle in which one component is absent, and the
-verifier that accepts it because it checked only what was present.}
+verifier\idx{Verifier} that accepts it because it checked only what was present.}
 \label{fig:omission}
 \end{figure}
 
@@ -116,7 +116,7 @@ The first says that what is there cannot be changed. The second says that
 what ought to be there is there. A protocol can satisfy the first and fail
 the second, and this one did: every digest that was present was perfectly
 bound, and the absence of a digest was not a bound fact about anything. The
-fix for omission is therefore not a stronger binding. It is to require the
+fix for omission\idx{Omission} is therefore not a stronger binding. It is to require the
 components to be present rather than to require them to be bound.
 
 The reference implementation now takes the required set as a parameter of both
@@ -128,9 +128,9 @@ deployment that ships no model should ask for the software alone, and the
 protocol does not second-guess that choice. What it no longer permits is a
 bundle that quietly omits what the deployment asked for.
 
-The same failure reappeared one layer out. The in-toto export wrote only the
+The same failure reappeared one layer out. The in-toto\idx{in-toto} export wrote only the
 software and the model into the statement, so a manifest that bound a third
-subject was exported without it: the export under-reported the binding by
+subject\idx{Subject} was exported without it: the export under-reported the binding by
 omission, in a document whose whole purpose was to report the binding.
 
 \section{Replay}
@@ -160,7 +160,7 @@ nonce already has; it is the memory that the bundle itself cannot carry.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_replay.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_replay.pdf}
 \caption{Replay: the same bundle presented twice, and the nonce ledger that
 makes the second presentation detectable.}
 \label{fig:replay}
@@ -173,7 +173,7 @@ Replay protection in this protocol is a mechanism, not a property. Two
 decisions about it cost something, and the adversarial review found both.
 
 The first is that the ledger is opt-in. The verification routine accepts a
-ledger as an argument, and a caller that passes none gets no replay
+ledger as an argument, and a caller that passes none gets no replay\idx{Replay}
 protection at all: the review verified the same bundle three times in
 succession with no ledger and every attempt returned \code{VERIFIED}. This
 is not a defect in the protocol; it is a decision about who is responsible

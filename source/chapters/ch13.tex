@@ -8,7 +8,7 @@ FIPS 203 fixes two constants for every parameter set and lets five variables mov
 constants are the degree $n = 256$ and the modulus $q = 3329$; the ring in which
 everything lives is $R_q = \ZZ_q[X]/(X^{256}+1)$. The five variables are the module
 rank $k$, the two noise parameters $\eta_1$ and $\eta_2$, and the two
-compression parameters $d_u$ and $d_v$. FIPS 203, Table 2, gives the approved
+compression\idx{Compression} parameters $d_u$ and $d_v$. FIPS 203, Table 2, gives the approved
 values, together with the strength required of the random bit generator that supplies the
 seeds.
 
@@ -19,7 +19,7 @@ seeds.
 \small
 \begin{tabularx}{\textwidth}{@{}P{1.05in} P{0.99in} P{0.99in} P{0.99in}@{}}
 \toprule
-Parameter & ML-KEM-512 & ML-KEM-768 & ML-KEM-1024 \\
+Parameter & ML-KEM\idx{ML-KEM}\idx{KEM}-512 & ML-KEM-768 & ML-KEM-1024 \\
 \midrule
 \hyphenpenalty=10000 $n$ & 256 & 256 & 256 \\
 \hyphenpenalty=10000 $q$ & 3329 & 3329 & 3329 \\
@@ -29,7 +29,7 @@ Parameter & ML-KEM-512 & ML-KEM-768 & ML-KEM-1024 \\
 \hyphenpenalty=10000 $d_u$ & 10 & 10 & 11 \\
 \hyphenpenalty=10000 $d_v$ & 4 & 4 & 5 \\
 \hyphenpenalty=10000 required RBG strength (bits) & 128 & 192 & 256 \\
-\hyphenpenalty=10000 security category & 1 & 3 & 5 \\
+\hyphenpenalty=10000 security category\idx{Security category} & 1 & 3 & 5 \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -72,7 +72,7 @@ Artefact & ML-KEM-512 & ML-KEM-768 & ML-KEM-1024 \\
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_mlkem_parameters.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_mlkem\_parameters.pdf}
 \caption{The three ML-KEM parameter sets, with their dimensions, noise parameters, compression parameters and the size of each artefact in bytes.}
 \label{fig:mlkem-parameters}
 \end{figure}
@@ -84,7 +84,7 @@ polynomials of 256 coefficients each, encoded with 12 bits per coefficient
 from which the public matrix is regenerated. The decapsulation key is
 $768k + 96$ bytes: the $384k$-byte decryption key, the whole encapsulation key
 ($384k + 32$), a 32-byte hash of the encapsulation key, and the 32-byte value
-$z$ used for implicit rejection. The ciphertext is $32(d_u k + d_v)$ bytes:
+$z$ used for implicit rejection\idx{Implicit rejection}. The ciphertext is $32(d_u k + d_v)$ bytes:
 $k$ polynomials compressed to $d_u$ bits per coefficient, and one polynomial
 compressed to $d_v$ bits per coefficient.
 
@@ -109,7 +109,7 @@ every product. Written out, the coefficient of $X^i$ in the product of two
 polynomials is
 
 \begin{equation}
-  (f \circ g)[i] = \sum_{j=0}^{255} f[j] \, g[(i-j) \bmod 256] \,
+  (f \circ g)[i] = \sum\_{j=0}^{255} f[j] \, g[(i-j) \bmod 256] \,
   (-1)^{\lfloor (i-j)/256 \rfloor} \pmod q .
 \end{equation}
 
@@ -145,9 +145,9 @@ $\mathbf{y}$, sampled from the same noise distribution, is combined with the pub
 matrix to produce a new equation, and the message is hidden in its constant term:
 
 \begin{equation}
-  \mathbf{u} = \mathbf{A}^{\mathsf{T}} \mathbf{y} + \mathbf{e}_1,
+  \mathbf{u} = \mathbf{A}^{\mathsf{T}} \mathbf{y} + \mathbf{e}\_1,
   \qquad
-  \mathbf{v} = \mathbf{t}^{\mathsf{T}} \mathbf{y} + \mathbf{e}_2 + \mu .
+  \mathbf{v} = \mathbf{t}^{\mathsf{T}} \mathbf{y} + \mathbf{e}\_2 + \mu .
 \end{equation}
 
 Here $\mathbf{e}_1$ and $\mathbf{e}_2$ are further small errors and
@@ -159,7 +159,7 @@ Decryption subtracts the true constant term from the received one:
 
 \begin{equation}
   \mathbf{w} = \mathbf{v} - \mathbf{s}^{\mathsf{T}} \mathbf{u}
-   = \mu + \mathbf{e}_2 + \mathbf{s}^{\mathsf{T}}\mathbf{e}_1
+   = \mu + \mathbf{e}\_2 + \mathbf{s}^{\mathsf{T}}\mathbf{e}\_1
      + \mathbf{e}^{\mathsf{T}}\mathbf{y} \pmod q .
 \end{equation}
 
@@ -172,7 +172,7 @@ to 0, while anything in between rounds to whichever of the two is nearer.
 \section{The Noise: Sampling the Centred Binomial Distribution}
 
 The noise vectors are not drawn from a Gaussian and they are not drawn from a uniform
-distribution. They are drawn from the centred binomial distribution with parameter
+distribution. They are drawn from the centred binomial\idx{CBD, centred binomial} distribution with parameter
 $\eta$, where $\eta$ is 2 or 3: a coefficient is the difference of two
 independent sums of $\eta$ fair bits, so it takes the values
 $-\eta$, $-\eta+1$, ..., $\eta$ with the binomial probabilities, and
@@ -200,12 +200,12 @@ $\mathbf{y}$, while $\eta_2$ governs the two ciphertext errors.
 FIPS 203, equations (4.7) and (4.8), defines two functions for $d < 12$:
 
 \begin{equation}
-  \operatorname{Compress}_d : \ZZ_q \to \ZZ_{2^d},
+  \operatorname{Compress}\_d : \ZZ\_q \to \ZZ\_{2^d},
   \qquad x \mapsto \operatorname{round}\!\left(\tfrac{2^d}{q}\,x\right) \bmod 2^d,
 \end{equation}
 
 \begin{equation}
-  \operatorname{Decompress}_d : \ZZ_{2^d} \to \ZZ_q,
+  \operatorname{Decompress}\_d : \ZZ\_{2^d} \to \ZZ\_q,
   \qquad y \mapsto \operatorname{round}\!\left(\tfrac{q}{2^d}\,y\right).
 \end{equation}
 
@@ -243,7 +243,7 @@ ciphertext malleable, and the next chapter returns to it.
 
 \section{A Ciphertext, Computed by Hand}
 
-The whole of K-PKE can be worked through on paper. To keep the arithmetic visible, the
+The whole of K-PKE\idx{K-PKE} can be worked through on paper. To keep the arithmetic visible, the
 example below replaces the degree 256 by a degree 4, with the same modulus
 $q = 3329$, the same rank $k = 2$, and the same parameters
 $\eta_1 = 3$, $\eta_2 = 2$, $d_u = 10$, $d_v = 4$. Every step is
@@ -270,10 +270,10 @@ $\mathbf{e}_1 = (1, \, X^3)^{\mathsf{T}}$, $\mathbf{e}_2 = X$ and a
 message whose first bit is 1, so that $\mu = (1665, 0, 0, 0)$. Then
 
 \begin{equation}
-  \mathbf{u} = \mathbf{A}^{\mathsf{T}}\mathbf{y} + \mathbf{e}_1
+  \mathbf{u} = \mathbf{A}^{\mathsf{T}}\mathbf{y} + \mathbf{e}\_1
    = (1, 0, 2, 2)^{\mathsf{T}},
   \qquad
-  \mathbf{v} = \mathbf{t}^{\mathsf{T}}\mathbf{y} + \mathbf{e}_2 + \mu
+  \mathbf{v} = \mathbf{t}^{\mathsf{T}}\mathbf{y} + \mathbf{e}\_2 + \mu
    = (1659, 3326, 2, 10)^{\mathsf{T}} .
 \end{equation}
 

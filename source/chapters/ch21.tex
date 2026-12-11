@@ -4,8 +4,8 @@
 \chapter{The Canonical Manifest Byte String}
 \label{ch:canonical-manifest}
 
-A signature is over bytes. A manifest is a JSON object. Between them there must
-be a rule, and the rule must be such that the verifier computes exactly the
+A signature\idx{Signature} is over bytes. A manifest\idx{Manifest} is a JSON object. Between them there must
+be a rule, and the rule must be such that the verifier\idx{Verifier} computes exactly the
 same bytes as the signer did, every time, on every platform, in every
 implementation. This chapter is about that rule.
 
@@ -91,7 +91,7 @@ includes cases for each.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_canonical_pipeline.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_canonical\_pipeline.pdf}
 \caption{From an object to a canonical byte string to a digest. The same object
 always produces the same bytes, and therefore the same digest, on every
 implementation.}
@@ -99,8 +99,8 @@ implementation.}
 \end{figure}
 
 The pipeline is: parse strictly; reject if the parse produced duplicate names
-or non-finite numbers; canonicalise per RFC 8785; and take the SHA-384 digest
-of the resulting UTF-8 bytes. The subject digests in the manifest are computed
+or non-finite numbers; canonicalise per RFC 8785; and take the SHA-384\idx{SHA-384} digest
+of the resulting UTF-8 bytes. The subject\idx{Subject} digests in the manifest are computed
 the same way, over the artefact's bytes, with the algorithm prefix recorded in
 the string.
 

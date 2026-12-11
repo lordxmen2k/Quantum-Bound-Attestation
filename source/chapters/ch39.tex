@@ -5,11 +5,11 @@
 \label{ch:conclusion}
 
 This book began with a wish: that a signed software artefact, a signed
-model, a transaction origin and a piece of encrypted data could be made to
-travel together, so that a verifier holding all four could know that they
+model, a transaction origin\idx{Origin, transaction} and a piece of encrypted data could be made to
+travel together, so that a verifier\idx{Verifier} holding all four could know that they
 were meant for one another and that none of them had been substituted on
 the way. The wish was sound. The implementation of the wish was not, and
-the reason it was not is the subject of the first part of this book. What
+the reason it was not is the subject\idx{Subject} of the first part of this book. What
 follows is the argument in its final form: what the scheme was, what was
 wrong with it, what the correction changed, and what a corrected scheme can
 and cannot claim.
@@ -27,7 +27,7 @@ would like to replace.
 
 Binding them means making the relationship checkable. If the four travel
 together, then a verifier can establish that the software it holds is the
-software the manifest names, that the model it holds is the model the
+software the manifest\idx{Manifest} names, that the model it holds is the model the
 manifest names, that the origin in the manifest is the origin it expected,
 and that the ciphertext is the ciphertext the manifest describes. Any one
 of those four failures should be fatal, and none of them should be
@@ -48,11 +48,11 @@ combination of the four component digests, and used that key to encrypt the
 payload. The mechanism did what it was supposed to do: change any one of
 the four digests and the key changes and the ciphertext no longer decrypts.
 What was wrong was the premise underneath it, and the premise was that a
-key derivation can be fed public values.
+key derivation\idx{Key derivation} can be fed public values.
 
 The software digest and the model digest are computable by anyone who can
 download the artefacts, which is what makes them verifiable in the first
-place. The origin travels in the message. A salt that is published leaves
+place. The origin travels in the message. A salt\idx{Salt} that is published leaves
 the key a deterministic function of published values; a salt that is
 secret converts the scheme into a pre-shared-key scheme wearing a
 post-quantum costume. And the ciphertext digest cannot be repaired by
@@ -71,9 +71,9 @@ paper with the same number written on it.
 \label{sec:correction}
 
 The correction was a relocation, not a redesign. The four digests moved
-out of the key schedule and into the AEAD's associated data, and the
-encryption key was left with nothing to derive from but the ML-KEM shared
-secret, the context nonce and a fixed label.
+out of the key schedule and into the AEAD\idx{Authenticated encryption}'s associated data\idx{Associated data}, and the
+encryption key was left with nothing to derive from but the ML-KEM\idx{ML-KEM}\idx{KEM} shared
+secret, the context nonce\idx{Nonce} and a fixed label.
 
 The associated data is the correct home for them because it is the field
 that is authenticated but not encrypted. That is precisely the semantic
@@ -88,7 +88,7 @@ original fault. The ciphertext digest cannot be moved into the associated
 data, for the same circularity that defeated it in the key schedule: the
 associated data is fixed before the ciphertext is produced. The correction
 therefore splits the manifest in two. The ciphertext digest is added to
-the manifest after the encryption and is covered by the signature; the
+the manifest after the encryption and is covered by the signature\idx{Signature}; the
 associated data is the canonical bytes of the rest of the manifest. The
 binding of the payload to the other three components is then supplied by
 the AEAD, and the binding of the ciphertext digest to the same four
@@ -104,13 +104,13 @@ Stated as a list, and limited to what the construction actually supports:
 \item The four component digests are bound to the ciphertext. A ciphertext
 cannot be opened under a manifest that names different artefacts, and the
 substitution is detected at the tag.
-\item The manifest is authentic. The ML-DSA-65 signature covers the
+\item The manifest is authentic. The ML-DSA\idx{ML-DSA}-65 signature covers the
 canonical bytes of the manifest, so the origin, the nonce, the expiry and
 the subject map cannot be altered without detection.
 \item The ciphertext is confidential under a post-quantum key establishment.
 The key is derived only from the ML-KEM shared secret, so its secrecy
 rests on the KEM and on nothing else.
-\item The whole unit is replay-detectable when the ledger is enabled. The
+\item The whole unit is replay\idx{Replay}-detectable when the ledger is enabled. The
 context nonce is recorded only after every other check has passed, so a
 replayed bundle is refused and a corrupted bundle cannot consume a
 legitimate transaction's nonce.
@@ -122,13 +122,13 @@ legitimate transaction's nonce.
 The list above is short, and the exclusions are as important as the
 inclusions.
 
-The protocol does not establish revocation. There is no mechanism by which
+The protocol does not establish revocation\idx{Revocation}. There is no mechanism by which
 a signer that has been compromised is removed from a verifier's trust
 anchor; the anchor is a file, and a file does not expire.
 
 The protocol does not establish transparency. There is no log, no gossip
 and no append-only record, so a verifier cannot discover that a second
-attester with the same identity has issued a different bundle for the same
+attester\idx{Attester} with the same identity has issued a different bundle for the same
 nonce, and the ledger records only what the verifier has already seen.
 
 The protocol does not establish per-component accountability. It establishes
@@ -154,7 +154,7 @@ needed. It uses a digest for what a digest is good at, which is committing
 to bytes, and a signature for what a signature is good at, which is
 establishing who stands behind them.
 
-The difference between the two is not the strength of the hash. SHA-384 is
+The difference between the two is not the strength of the hash. SHA-384\idx{SHA-384} is
 not a weaker primitive than ML-DSA-65 in the sense that matters here, and
 replacing one with a longer digest would change nothing. The difference is
 who can produce it.

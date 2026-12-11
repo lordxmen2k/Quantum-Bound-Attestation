@@ -1,11 +1,11 @@
 \chapter{Fiat-Shamir With Aborts}
 \label{ch:mldsa-abort}
 
-A signature scheme is a proof of knowledge made non-interactive. ML-DSA is the clearest example in this book of how that is done, and of what it costs. The cost is a loop: the signer may have to compute the same signature several times before it is safe to release. This chapter explains the loop, why it exists, what each of its four rejection conditions prevents, and why the number of times the loop went round must never leave the module.
+A signature\idx{Signature} scheme is a proof of knowledge made non-interactive. ML-DSA\idx{ML-DSA} is the clearest example in this book of how that is done, and of what it costs. The cost is a loop: the signer may have to compute the same signature several times before it is safe to release. This chapter explains the loop, why it exists, what each of its four rejection conditions prevents, and why the number of times the loop went round must never leave the module.
 
 \section{From an interactive protocol to a signature}
 
-FIPS 204 Section 3.3 begins with an interactive protocol. A prover who knows the secret vectors $\mathbf{s}_1$ and $\mathbf{s}_2$ demonstrates knowledge of them to a verifier who knows the public matrix $\mathbf{A}$ and the vector $\mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2$. The protocol has three steps.
+FIPS 204 Section 3.3 begins with an interactive protocol. A prover who knows the secret vectors $\mathbf{s}_1$ and $\mathbf{s}_2$ demonstrates knowledge of them to a verifier\idx{Verifier} who knows the public matrix $\mathbf{A}$ and the vector $\mathbf{t} = \mathbf{A}\mathbf{s}_1 + \mathbf{s}_2$. The protocol has three steps.
 
 \begin{enumerate}
 \item \textbf{Commitment.} The prover generates a short vector $\mathbf{y}$ and sends $\mathbf{w}_{\mathrm{Approx}} = \mathbf{A}\mathbf{y} + \mathbf{y}_2$, where $\mathbf{y}_2$ is a second short vector.
@@ -13,7 +13,7 @@ FIPS 204 Section 3.3 begins with an interactive protocol. A prover who knows the
 \item \textbf{Response.} The prover returns $\mathbf{z} = \mathbf{y} + \mathbf{s}_1\mathbf{c}$, and the verifier checks that $\mathbf{z}$ has small coefficients and that $\mathbf{A}\mathbf{z} - \mathbf{t}\mathbf{c}$ is close to $\mathbf{w}_{\mathrm{Approx}}$.
 \end{enumerate}
 
-The verifier's challenge $\mathbf{c}$ is fresh randomness, and fresh randomness is what a signature cannot have. To close that gap, the Fiat-Shamir heuristic replaces that randomness with a hash of the commitment and the message. The verifier computes $\mathbf{c}$ itself, as a deterministic function of the transcript so far; the signer computes the commitment, hashes it with the message, and uses the hash as the challenge. ML-DSA instantiates this framework over polynomials in $\Rring$, with a challenge of exactly $\tau$ coefficients in $\{-1, 0, 1\}$.
+The verifier's challenge $\mathbf{c}$ is fresh randomness, and fresh randomness is what a signature cannot have. To close that gap, the Fiat-Shamir\idx{Fiat-Shamir with aborts} heuristic replaces that randomness with a hash of the commitment and the message. The verifier computes $\mathbf{c}$ itself, as a deterministic function of the transcript so far; the signer computes the commitment, hashes it with the message, and uses the hash as the challenge. ML-DSA instantiates this framework over polynomials in $\Rring$, with a challenge of exactly $\tau$ coefficients in $\{-1, 0, 1\}$.
 
 \section{Why the straightforward version leaks}
 
@@ -49,7 +49,7 @@ Algorithm 7 applies four rejection conditions, in two groups; the first two are 
 The second two concern the hint:
 
 \begin{itemize}
-\item the low-order part of the public key, scaled by the challenge, must satisfy $\norm{\mathrm{NTT}^{-1}(\widehat{\mathbf{c}} \circ \widehat{\mathbf{t}}_0)}_{\infty} < \gamma_2$;
+\item the low-order part of the public key, scaled by the challenge, must satisfy $\norm{\mathrm{NTT\idx{NTT}}^{-1}(\widehat{\mathbf{c}} \circ \widehat{\mathbf{t}}_0)}_{\infty} < \gamma_2$;
 \item the hint must have at most $\omega$ nonzero coefficients.
 \end{itemize}
 
@@ -91,7 +91,7 @@ Two caveats belong here. The count remains visible in the time the operation tak
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_mldsa_rejection_loop.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_mldsa\_rejection\_loop.pdf}
 \caption{The ML-DSA signing loop: each iteration draws a mask, computes a commitment and a challenge, and aborts if the response falls outside the bounds that keep the secret key hidden.}
 \label{fig:mldsa-rejection-loop}
 \end{figure}

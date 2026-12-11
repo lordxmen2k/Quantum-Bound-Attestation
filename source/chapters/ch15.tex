@@ -10,7 +10,7 @@ of the 256 coefficients of the product is a sum of 256 products, so the product 
 $256^2 = 65536$ coefficient multiplications, each of which is a multiplication and a
 reduction modulo 3329. The polynomials are short, but there are many of them. Key
 generation alone requires $k^2$ polynomial products to form the public vector
-$\mathbf{t} = \mathbf{A}\mathbf{s} + \mathbf{e}$, that is four products for ML-KEM-512,
+$\mathbf{t} = \mathbf{A}\mathbf{s} + \mathbf{e}$, that is four products for ML-KEM\idx{ML-KEM}\idx{KEM}-512,
 nine for ML-KEM-768 and sixteen for ML-KEM-1024, and encapsulation and decapsulation
 require a few more each.
 
@@ -36,7 +36,7 @@ $\zeta^{2i+1}\zeta^{-2i-1} = 1$ produces the quadratic factors. FIPS 203, equati
 (4.10), writes the result as
 
 \begin{equation}
-  X^{256} + 1 = \prod_{i=0}^{127} \left( X^2 - \zeta^{\,2\,\mathrm{BitRev7}(i)+1} \right),
+  X^{256} + 1 = \prod\_{i=0}^{127} \left( X^2 - \zeta^{\,2\,\mathrm{BitRev7}(i)+1} \right),
 \end{equation}
 
 where $\mathrm{BitRev7}(i)$ is the bit reversal of the seven-bit integer $i$: if
@@ -55,14 +55,14 @@ $\ZZ_q[X]/(X^2 - \zeta^{2\,\mathrm{BitRev7}(i)+1})$ for $i = 0, \dots, 127$: an
 element of $T_q$ is a 128-tuple, one residue of degree at most one in each coordinate,
 the addition is componentwise, and the multiplication is componentwise.
 
-The isomorphism is the transform itself. Equation (4.12) defines the NTT representation
+The isomorphism is the transform itself. Equation (4.12) defines the NTT\idx{NTT} representation
 of a polynomial $f$ to be the tuple of its remainders modulo the 128 quadratic factors,
 and equation (4.13) says how that tuple is laid out in the 256-entry array the
 implementations use: the remainder of $f$ modulo the $i$-th factor is
 $\hat{f}[2i] + \hat{f}[2i+1]X$. Equation (4.9) is the statement that matters:
 
 \begin{equation}
-  f \circ_{R_q} g = \operatorname{NTT}^{-1}\left( \hat{f} \circ_{T_q} \hat{g} \right),
+  f \circ\_{R\_q} g = \operatorname{NTT}^{-1}\left( \hat{f} \circ\_{T\_q} \hat{g} \right),
 \end{equation}
 
 where the circle on the left denotes multiplication in $R_q$ and the circle on the right
@@ -74,7 +74,7 @@ modulo $X^2 - \gamma$, with $\gamma = \zeta^{2\,\mathrm{BitRev7}(i)+1}$, and usi
 $X^2 \equiv \gamma$, the product is
 
 \begin{equation}
-  c_0 = a_0 b_0 + a_1 b_1 \gamma, \qquad c_1 = a_0 b_1 + a_1 b_0
+  c\_0 = a\_0 b\_0 + a\_1 b\_1 \gamma, \qquad c\_1 = a\_0 b\_1 + a\_1 b\_0
   \pmod q .
 \end{equation}
 
@@ -138,7 +138,7 @@ $X^{256} = -1$ governs the reduction, so the coefficient of $X^i$ in the product
 polynomials is
 
 \begin{equation}
-  (f \circ g)[i] = \sum_{j=0}^{255} f[j] \, g[(i-j) \bmod 256] \,
+  (f \circ g)[i] = \sum\_{j=0}^{255} f[j] \, g[(i-j) \bmod 256] \,
   (-1)^{\lfloor (i-j)/256 \rfloor} \pmod q .
 \end{equation}
 
@@ -149,9 +149,9 @@ because Section 2.4.5 excludes multiplication in $R_q$ from the standard's algor
 is given here as the definition the transform reproduces, and an implementation that
 disagrees with it disagrees with the standard.
 
-The distinction between this product and the compression of the next section is worth
+The distinction between this product and the compression\idx{Compression} of the next section is worth
 keeping in view. The transform is exact: it computes the schoolbook product with no loss
-whatsoever, and the only approximation in the whole of K-PKE is the compression of $u$ and
+whatsoever, and the only approximation in the whole of K-PKE\idx{K-PKE} is the compression of $u$ and
 $v$, which is deliberate and which the noise budget is built to survive.
 
 \section{Compression and Decompression in the Ring}
@@ -163,12 +163,12 @@ of $d_v$ bits. With the rules of FIPS 203, equations (4.7) and (4.8), and the ne
 integer rounding that the standard's bracket denotes:
 
 \begin{equation}
-  \operatorname{Compress}_d(x) = \operatorname{round}\!(\left(\tfrac{2^d}{q} x\right)
+  \operatorname{Compress}\_d(x) = \operatorname{round}\!(\left(\tfrac{2^d}{q} x\right)
   \bmod 2^d,
 \end{equation}
 
 \begin{equation}
-  \operatorname{Decompress}_d(y) = \operatorname{round}\!(\left(\tfrac{q}{2^d} y\right).
+  \operatorname{Decompress}\_d(y) = \operatorname{round}\!(\left(\tfrac{q}{2^d} y\right).
 \end{equation}
 
 Decompression followed by compression returns the input:
@@ -211,7 +211,7 @@ its code do not contradict each other.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_ntt_factors.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_ntt\_factors.pdf}
 \caption{The factorisation of $X^{256} + 1$ over $\ZZ_{3329}$ into 128 quadratic factors, and the correspondence between the coefficients of a polynomial in $R_q$ and its 256-point transform.}
 \label{fig:ntt-factors}
 \end{figure}

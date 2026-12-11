@@ -13,16 +13,16 @@ constraint that shapes it.
 
 \begin{enumerate}[leftmargin=1.9em,label=\textcolor{accent}{\ttfamily S\arabic*.}]
 \item \textbf{Gather the components.} Read the software artefact and the model
-artefact, and compute the SHA-384 digest of each. The origin is supplied
+artefact, and compute the SHA-384\idx{SHA-384} digest of each. The origin\idx{Origin, transaction} is supplied
 directly as a string.
 
-\item \textbf{Build the manifest header.} Assemble the members described in
+\item \textbf{Build the manifest\idx{Manifest} header.} Assemble the members described in
 Chapter~\ref{ch:manifest}: the version, the algorithms, the signer identifier,
-the two subject entries, and the context, with a fresh 32-byte nonce and the
+the two subject\idx{Subject} entries, and the context, with a fresh 32-byte nonce\idx{Nonce} and the
 issue and expiry times. At this stage the payload member holds an empty
-placeholder for the KEM ciphertext and a fresh 12-byte AEAD nonce.
+placeholder for the KEM\idx{KEM} ciphertext and a fresh 12-byte AEAD\idx{Authenticated encryption} nonce.
 
-\item \textbf{Encapsulate.} Encapsulate to the verifier's ML-KEM-768 public
+\item \textbf{Encapsulate.} Encapsulate to the verifier\idx{Verifier}'s ML-KEM\idx{ML-KEM}-768 public
 key. This produces the 1088-byte KEM ciphertext and the 32-byte shared secret.
 The KEM ciphertext goes into the payload member.
 
@@ -30,9 +30,9 @@ The KEM ciphertext goes into the payload member.
 Chapter~\ref{ch:key-derivation} to the shared secret and the context nonce.
 
 \item \textbf{Canonicalise the header.} Compute the canonical byte string of
-the manifest header as it stands. This is the associated data.
+the manifest header as it stands. This is the associated data\idx{Associated data}.
 
-\item \textbf{Encrypt.} Encrypt the plaintext under AES-256-GCM with the
+\item \textbf{Encrypt.} Encrypt the plaintext under AES-256-GCM\idx{GCM} with the
 derived key, the AEAD nonce, and the canonical header bytes as the associated
 data. This produces the ciphertext and its 16-byte tag.
 
@@ -40,15 +40,15 @@ data. This produces the ciphertext and its 16-byte tag.
 ciphertext and add it to the manifest as the \code{ciphertext\_digest} member.
 
 \item \textbf{Sign.} Compute the canonical byte string of the complete
-manifest, including the ciphertext digest, and sign it with ML-DSA-65.
+manifest, including the ciphertext digest, and sign it with ML-DSA\idx{ML-DSA}-65.
 
 \item \textbf{Assemble the bundle.} Return the envelope: the protocol
-version, the manifest, the ciphertext, and the signature.
+version, the manifest, the ciphertext, and the signature\idx{Signature}.
 \end{enumerate}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_seal_flow.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_seal\_flow.pdf}
 \caption{The sealing operation. The associated data is fixed at step five, and
 the ciphertext digest is added afterwards at step seven, which is why the
 signature covers the digest and the associated data does not.}
@@ -128,7 +128,7 @@ somebody else's job.
 
 This is worth being explicit about, because a sealing operation that checked
 its own inputs would be a different protocol with a different trust model ---
-one in which the attester is also the policy engine, and in which a compromised
+one in which the attester\idx{Attester} is also the policy engine, and in which a compromised
 attester can make any bundle look acceptable.
 
 \begin{commonmyths}

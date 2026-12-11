@@ -37,11 +37,13 @@ python3 build/make_figures.py >/dev/null || echo "WARNING: make_figures.py faile
 
 # 2. typeset
 cd "$SRC"
-xelatex -interaction=nonstopmode -halt-on-error main.tex >/dev/null || true
-xelatex -interaction=nonstopmode main.tex >/dev/null
+# -file-line-error names the file and the line of every error, which is the
+# only practical way to find a malformed table among forty chapters.
+xelatex -file-line-error -interaction=nonstopmode main.tex >/dev/null || true
+xelatex -file-line-error -interaction=nonstopmode main.tex >/dev/null
 if [ -f main.aux ]; then makeindex -q main.idx 2>/dev/null || true; fi
-xelatex -interaction=nonstopmode main.tex >/dev/null
-xelatex -interaction=nonstopmode main.tex >/dev/null
+xelatex -file-line-error -interaction=nonstopmode main.tex >/dev/null
+xelatex -file-line-error -interaction=nonstopmode main.tex >/dev/null
 
 # 3. page count, then refresh the colophon.
 #

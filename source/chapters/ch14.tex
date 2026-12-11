@@ -11,7 +11,7 @@ attack. In it the adversary is given a decryption oracle: it may submit any ciph
 likes and observe the plaintext that comes back, and it may do so before and after it is
 handed a challenge ciphertext. A scheme that resists this is said to be IND-CCA2-secure.
 
-K-PKE does not resist it, and the standard says so twice. FIPS 203, Section 3.2, states
+K-PKE\idx{K-PKE} does not resist it, and the standard says so twice. FIPS 203, Section 3.2, states
 that the scheme K-PKE is not IND-CCA2-secure and shall not be used as a stand-alone
 scheme. Section 3.3 makes it a requirement: the public-key encryption scheme K-PKE
 described in Section 5 shall not be used as a stand-alone cryptographic scheme, and
@@ -30,7 +30,7 @@ $\operatorname{Compress}_1(w)$, one bit per coefficient. Three facts about these
 numbers do the work.
 
 First, the noise is tiny. Every coefficient of the noise term is bounded by 26 in the
-ML-KEM-768 case: the term $\mathbf{e}_2$ contributes at most 2, the term
+ML-KEM\idx{ML-KEM}\idx{KEM}-768 case: the term $\mathbf{e}_2$ contributes at most 2, the term
 $\mathbf{s}^{\mathsf{T}}\mathbf{e}_1$ at most $k \cdot \eta_1 \cdot \eta_2 = 12$,
 and the term $\mathbf{e}^{\mathsf{T}}\mathbf{y}$ at most 12. Second, the two encodings
 of a bit are 1665 apart, since $\operatorname{Decompress}_1(1) = 1665$ and
@@ -84,10 +84,10 @@ $h = H(ek)$ and the 32-byte value $z$:
 
 \begin{equation}
   \begin{aligned}
-    m' &\leftarrow \text{K-PKE.Decrypt}(dk_{\mathrm{PKE}}, c) \\
+    m' &\leftarrow \text{K-PKE.Decrypt}(dk\_{\mathrm{PKE}}, c) \\
     (K', r') &\leftarrow G(m' \| h) \\
     \overline{K} &\leftarrow J(z \| c) \\
-    c' &\leftarrow \text{K-PKE.Encrypt}(ek_{\mathrm{PKE}}, m', r')
+    c' &\leftarrow \text{K-PKE.Encrypt}(ek\_{\mathrm{PKE}}, m', r')
   \end{aligned}
 \end{equation}
 
@@ -103,7 +103,7 @@ received depends on the secret $z$ and on the public ciphertext, and on nothing 
 
 \section{Implicit Rejection}
 
-The name for that branch is implicit rejection, and FIPS 203 uses it in Section 6.3: the
+The name for that branch is implicit rejection\idx{Implicit rejection}, and FIPS 203 uses it in Section 6.3: the
 algorithm performs an implicit rejection, and the value of $K'$ is changed to a hash of
 $c$ together with the random value $z$ stored in the ML-KEM secret key. The function $J$
 is SHAKE256 and $z$ is a fresh random 32-byte value generated at key generation, so
@@ -176,7 +176,7 @@ safer choice, and it costs nothing.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_fo_transform.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_fo\_transform.pdf}
 \caption{The Fujisaki-Okamoto transform as ML-KEM applies it: a re-encryption is computed at decapsulation and compared with the received ciphertext, and a mismatch yields a pseudorandom key rather than an error.}
 \label{fig:fo-transform}
 \end{figure}

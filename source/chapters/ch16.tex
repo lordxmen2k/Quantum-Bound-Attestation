@@ -1,7 +1,7 @@
 \chapter{ML-DSA: Parameters, Signing, and Verification}
 \label{ch:mldsa}
 
-FIPS 204 standardises ML-DSA, the digital signature scheme that this book uses to bind a software artefact, a model and a transaction origin into one signed manifest. ML-DSA is a lattice construction. Its security rests on the hardness of certain problems over lattices, and each of its parameters is chosen so that an adversary must mount an attack conjecturally at least as hard as finding a short vector in a high-dimensional lattice. This chapter sets out the parameters, the three algorithms and the artefact sizes, so that the chapters that follow can reason about the scheme rather than about its notation.
+FIPS 204 standardises ML-DSA\idx{ML-DSA}, the digital signature\idx{Signature} scheme that this book uses to bind a software artefact, a model and a transaction origin\idx{Origin, transaction} into one signed manifest\idx{Manifest}. ML-DSA is a lattice construction. Its security rests on the hardness of certain problems over lattices, and each of its parameters is chosen so that an adversary must mount an attack conjecturally at least as hard as finding a short vector in a high-dimensional lattice. This chapter sets out the parameters, the three algorithms and the artefact sizes, so that the chapters that follow can reason about the scheme rather than about its notation.
 
 \section{The algebraic setting}
 
@@ -40,7 +40,7 @@ $(k,\ell)$, dimensions of $\mathbf{A}$ & $(4,4)$ & $(6,5)$ & $(8,7)$ \\
 $\eta$, private key range & 2 & 4 & 2 \\
 $\beta = \tau \cdot \eta$ & 78 & 196 & 120 \\
 $\omega$, maximum weight of the hint & 80 & 55 & 75 \\
-Challenge entropy & 192 & 225 & 257 \\
+Challenge entropy\idx{Entropy} & 192 & 225 & 257 \\
 Repetitions & 4.36 & 5.14 & 3.91 \\
 Claimed security strength & Category 2 & Category 3 & Category 5 \\
 \bottomrule
@@ -52,7 +52,7 @@ Three rows of Table~\ref{tab:mldsa-parameters} carry most of the meaning.
 The challenge entropy row counts the information in the challenge. The challenge is a polynomial of 256 coefficients with exactly $\tau$ of them equal to $\pm 1$ and the rest zero, drawn by the sampling function SampleInBall from the commitment hash. There are therefore $\binom{256}{\tau}$ such polynomials, and the entropy of the challenge, in bits, is
 
 \[
-\left\lfloor \log_2 \binom{256}{\tau} + \tau \right\rfloor ,
+\left\lfloor \log\_2 \binom{256}{\tau} + \tau \right\rfloor ,
 \]
 
 which is 192, 225 and 257 for the three sets. In every case the challenge carries more entropy than the collision strength $\lambda$ of the commitment hash. That is the point of sizing $\lambda$. The commitment hash is the element that binds a signature to a message, and FIPS 204 footnote 11 requires a length of $\lambda/4$ bytes, that is $2\lambda$ bits, for $\lambda$ bits of classical security with respect to the message-bound property.
@@ -76,13 +76,13 @@ ML-DSA-87 & 4896 & 2592 & 4627 \\
 \end{tabularx}
 \end{table}
 
-The private key is the largest of the three artefacts, and most of it is the two secret vectors. FIPS 204 Section 4 notes two storage options: a deployment may precompute $\mathbf{A}$ and store it beside the key, or may store only the 32-byte seed $\xi$ from which the whole private key can be regenerated. The signature is roughly twice the size of the public key and dwarfs the symmetric payload it accompanies. An ML-DSA-65 signature of 3309 bytes accompanies an AES-256-GCM ciphertext whose length is the length of the plaintext plus sixteen bytes of tag. That ratio is the price of the lattice construction.
+The private key is the largest of the three artefacts, and most of it is the two secret vectors. FIPS 204 Section 4 notes two storage options: a deployment may precompute $\mathbf{A}$ and store it beside the key, or may store only the 32-byte seed $\xi$ from which the whole private key can be regenerated. The signature is roughly twice the size of the public key and dwarfs the symmetric payload it accompanies. An ML-DSA-65 signature of 3309 bytes accompanies an AES-256-GCM\idx{GCM} ciphertext whose length is the length of the plaintext plus sixteen bytes of tag. That ratio is the price of the lattice construction.
 
 The sizes are not free parameters either; they are fixed by the encodings. The public key is $\rho$ followed by the packed $\mathbf{t}_1$, so its length is $32 + 32k\bigl(\mathrm{bitlen}(q-1) - d\bigr)$ bytes, which is 1312 bytes for ML-DSA-44 and 2592 bytes for ML-DSA-87. The signature is the commitment hash, the packed response and the packed hint, so its length is $\lambda/4 + \ell \cdot 32 \cdot \bigl(1 + \mathrm{bitlen}(\gamma_1 - 1)\bigr) + \omega + k$, which for ML-DSA-65 is $48 + 5 \cdot 32 \cdot 20 + 55 + 6 = 3309$ bytes. FIPS 204 Section 3.6.2 makes the length check mandatory: an implementation that accepts a public key or a signature whose length differs from the one specified shall return false.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_mldsa_parameters.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_mldsa\_parameters.pdf}
 \caption{The three ML-DSA parameter sets, with their dimensions, noise parameters, challenge entropy, claimed security category and the size of each artefact in bytes.}
 \label{fig:mldsa-parameters}
 \end{figure}
@@ -95,16 +95,16 @@ Algorithm 6 of FIPS 204 generates a key pair from a 32-byte seed $\xi$:
 \begin{aligned}
 (\rho, \rho', K) &\leftarrow \hash\bigl(\xi \,\|\, \mathrm{IntegerToBytes}(k,1) \,\|\, \mathrm{IntegerToBytes}(\ell,1),\; 128\bigr) \\
 \widehat{\mathbf{A}} &\leftarrow \mathrm{ExpandA}(\rho) \\
-(\mathbf{s}_1, \mathbf{s}_2) &\leftarrow \mathrm{ExpandS}(\rho') \\
-\mathbf{t} &\leftarrow \mathrm{NTT}^{-1}\bigl(\widehat{\mathbf{A}} \circ \mathrm{NTT}(\mathbf{s}_1)\bigr) + \mathbf{s}_2 \\
-(\mathbf{t}_1, \mathbf{t}_0) &\leftarrow \mathrm{Power2Round}(\mathbf{t}) \\
-pk &\leftarrow \mathrm{pkEncode}(\rho, \mathbf{t}_1) \\
+(\mathbf{s}\_1, \mathbf{s}\_2) &\leftarrow \mathrm{ExpandS}(\rho') \\
+\mathbf{t} &\leftarrow \mathrm{NTT\idx{NTT}}^{-1}\bigl(\widehat{\mathbf{A}} \circ \mathrm{NTT}(\mathbf{s}\_1)\bigr) + \mathbf{s}\_2 \\
+(\mathbf{t}\_1, \mathbf{t}\_0) &\leftarrow \mathrm{Power2Round}(\mathbf{t}) \\
+pk &\leftarrow \mathrm{pkEncode}(\rho, \mathbf{t}\_1) \\
 tr &\leftarrow \hash(pk, 64) \\
-sk &\leftarrow \mathrm{skEncode}(\rho, K, tr, \mathbf{s}_1, \mathbf{s}_2, \mathbf{t}_0)
+sk &\leftarrow \mathrm{skEncode}(\rho, K, tr, \mathbf{s}\_1, \mathbf{s}\_2, \mathbf{t}\_0)
 \end{aligned}
 \]
 
-Three points deserve comment. The expansion of $\xi$ is domain-separated by the single-byte encodings of $k$ and $\ell$, so that a seed expanded under the wrong parameter set produces an unrelated key rather than a malformed one. The matrix is computed in its transform representation $\widehat{\mathbf{A}}$ and never needs to be inverted, because everything downstream operates in the transform. And the private key carries $tr = \hash(pk, 64)$, a 64-byte hash of the public key. The signer binds that hash into every signature it produces, and the verifier recomputes the same message representative from the public key it was given. That is why a signature made under one key does not verify under another.
+Three points deserve comment. The expansion of $\xi$ is domain-separated by the single-byte encodings of $k$ and $\ell$, so that a seed expanded under the wrong parameter set produces an unrelated key rather than a malformed one. The matrix is computed in its transform representation $\widehat{\mathbf{A}}$ and never needs to be inverted, because everything downstream operates in the transform. And the private key carries $tr = \hash(pk, 64)$, a 64-byte hash of the public key. The signer binds that hash into every signature it produces, and the verifier\idx{Verifier} recomputes the same message representative from the public key it was given. That is why a signature made under one key does not verify under another.
 
 \section{Signing}
 
@@ -130,11 +130,11 @@ The loop then computes, for each attempt,
 \begin{aligned}
 \mathbf{y} &\leftarrow \mathrm{ExpandMask}(\rho'', \kappa) \\
 \mathbf{w} &\leftarrow \mathrm{NTT}^{-1}\bigl(\widehat{\mathbf{A}} \circ \mathrm{NTT}(\mathbf{y})\bigr) \\
-\mathbf{w}_1 &\leftarrow \mathrm{HighBits}(\mathbf{w}) \\
-\widetilde{c} &\leftarrow \hash\bigl(\mu \,\|\, \mathrm{w1Encode}(\mathbf{w}_1),\; \lambda/4\bigr) \\
+\mathbf{w}\_1 &\leftarrow \mathrm{HighBits}(\mathbf{w}) \\
+\widetilde{c} &\leftarrow \hash\bigl(\mu \,\|\, \mathrm{w1Encode}(\mathbf{w}\_1),\; \lambda/4\bigr) \\
 \mathbf{c} &\leftarrow \mathrm{SampleInBall}(\widetilde{c}) \\
-\mathbf{z} &\leftarrow \mathbf{y} + \mathrm{NTT}^{-1}\bigl(\widehat{\mathbf{c}} \circ \widehat{\mathbf{s}}_1\bigr) \\
-\mathbf{r}_0 &\leftarrow \mathrm{LowBits}\Bigl(\mathbf{w} - \mathrm{NTT}^{-1}\bigl(\widehat{\mathbf{c}} \circ \widehat{\mathbf{s}}_2\bigr)\Bigr)
+\mathbf{z} &\leftarrow \mathbf{y} + \mathrm{NTT}^{-1}\bigl(\widehat{\mathbf{c}} \circ \widehat{\mathbf{s}}\_1\bigr) \\
+\mathbf{r}\_0 &\leftarrow \mathrm{LowBits}\Bigl(\mathbf{w} - \mathrm{NTT}^{-1}\bigl(\widehat{\mathbf{c}} \circ \widehat{\mathbf{s}}\_2\bigr)\Bigr)
 \end{aligned}
 \]
 
@@ -149,13 +149,13 @@ UseHint returns a value $r_1$ in the range $0 \leq r_1 \leq m-1$, where $m = (q-
 Algorithm 8 verifies a signature. It decodes the public key into the seed $\rho$ and the compressed vector $\mathbf{t}_1$, decodes the signature into the commitment hash $\widetilde{c}$, the response $\mathbf{z}$ and the hint $\mathbf{h}$, and returns false at once if the hint is not properly encoded. It then recomputes the matrix $\widehat{\mathbf{A}}$, recomputes the public key hash $tr = \hash(pk, 64)$ and the message representative $\mu$ from the formula the signer used, derives the challenge $\mathbf{c} = \mathrm{SampleInBall}(\widetilde{c})$, reconstructs an approximation of the commitment,
 
 \[
-\mathbf{w}'_{\mathrm{Approx}} = \mathbf{A}\mathbf{z} - \mathbf{c}\mathbf{t}_1 \cdot 2^{d} ,
+\mathbf{w}'\_{\mathrm{Approx}} = \mathbf{A}\mathbf{z} - \mathbf{c}\mathbf{t}\_1 \cdot 2^{d} ,
 \]
 
 corrects that approximation with the hint to obtain $\mathbf{w}'_1 = \mathrm{UseHint}(\mathbf{h}, \mathbf{w}'_{\mathrm{Approx}})$, and recomputes the commitment hash
 
 \[
-\widetilde{c}' \leftarrow \hash\bigl(\mu \,\|\, \mathrm{w1Encode}(\mathbf{w}'_1),\; \lambda/4\bigr) .
+\widetilde{c}' \leftarrow \hash\bigl(\mu \,\|\, \mathrm{w1Encode}(\mathbf{w}'\_1),\; \lambda/4\bigr) .
 \]
 
 Verification succeeds when two conditions hold: the norm of $\mathbf{z}$ is strictly below $\gamma_1 - \beta$, and the recomputed $\widetilde{c}'$ equals the $\widetilde{c}$ that arrived in the signature.
@@ -164,11 +164,11 @@ That second condition is the whole of the binding. A signature is a claim that t
 
 Three details are easy to get wrong. The commitment hash takes $\mu$ first and the encoded commitment second, that is $\widetilde{c} = \hash(\mu \,\|\, \mathrm{w1Encode}(\mathbf{w}_1), \lambda/4)$; the erratum of 2 December 2025 corrects Section 3.3, which printed the two in the opposite order. The message representative is a 64-byte hash, not a concatenation. And the verifier recomputes $\mu$ from the public key it was given, so a signature cannot be replayed against a different key.
 
-What FIPS 204 claims, and what it assumes, are worth separating. The standard states that "ML-DSA is designed to be strongly existentially unforgeable under chosen message attack (SUF-CMA)", and that it is expected that even if an adversary can obtain signatures on arbitrary messages, it cannot produce additional valid signatures. That is a design goal supported by the security analysis of the underlying scheme and by the assumption that the hash function behaves as a random oracle; it is not a theorem proved inside the standard. The algorithms, parameters, sizes and rejection conditions are normative. The security claims are claims.
+What FIPS 204 claims, and what it assumes, are worth separating. The standard states that "ML-DSA is designed to be strongly existentially unforgeable under chosen message attack (SUF-CMA)", and that it is expected that even if an adversary can obtain signatures on arbitrary messages, it cannot produce additional valid signatures. That is a design goal supported by the security analysis of the underlying scheme and by the assumption that the hash function behaves as a random oracle\idx{Random oracle}; it is not a theorem proved inside the standard. The algorithms, parameters, sizes and rejection conditions are normative. The security claims are claims.
 
 \begin{keytakeaways}
 \item ML-DSA works in the ring $\Rring$ with modulus $q = 8380417$ and the primitive 512th root of unity $\zeta = 1753$. The matrix $\mathbf{A}$ is regenerated from a 32-byte public seed and is never stored.
-\item The three parameter sets differ in their noise parameters and in their claimed strength: categories 2, 3 and 5. ML-DSA-44 is the only one of the three whose category depends on the generator it is used with; with a random bit generator below 192 bits of security strength it drops from category 2 to category 1.
+\item The three parameter sets differ in their noise parameters and in their claimed strength: categories 2, 3 and 5. ML-DSA-44 is the only one of the three whose category depends on the generator it is used with; with a random bit generator below 192 bits of security strength it drops from category 2\idx{Security category} to category 1.
 \item The sizes in Table~\ref{tab:mldsa-sizes} are consequences of the encodings, not choices: 2560, 4032 and 4896 bytes of private key, 1312, 1952 and 2592 bytes of public key, and 2420, 3309 and 4627 bytes of signature.
 \item The commitment hash is $\widetilde{c} = \hash(\mu \,\|\, \mathrm{w1Encode}(\mathbf{w}_1), \lambda/4)$, with $\mu$ first and no second component; the printed order in Section 3.3 is superseded by the erratum of 2 December 2025.
 \item Verification recomputes the message representative, the challenge and the commitment hash, and requires the recomputed commitment hash to equal the received one. That equality is what binds a signature to a message and a key.

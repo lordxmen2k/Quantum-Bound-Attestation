@@ -12,13 +12,13 @@ design is short.
 \label{sec:what-bound}
 
 Four components must travel together: the software digest $S$, the model
-digest $M$, the origin $O$, and the payload. In the protocol the payload is
+digest $M$, the origin\idx{Origin, transaction} $O$, and the payload. In the protocol the payload is
 represented by the digest $D$ of the ciphertext.
 
-The requirement is not that each of them be authentic --- the signature
-already makes the manifest authentic, and therefore makes $S$, $M$ and $O$
+The requirement is not that each of them be authentic --- the signature\idx{Signature}
+already makes the manifest\idx{Manifest} authentic, and therefore makes $S$, $M$ and $O$
 authentic as members of it. The requirement is \emph{conjunction}: that a
-verifier cannot accept a bundle in which one component has been exchanged for
+verifier\idx{Verifier} cannot accept a bundle in which one component has been exchanged for
 one that was valid in a different combination.
 
 There are three attacks this has to defeat, and they are different from one
@@ -29,11 +29,11 @@ The signature catches it, because the manifest changed.
 
 \emph{Omission}: the adversary removes one component. The signature does not
 catch it, because the manifest that remains is perfectly well formed and
-genuinely signed. The fix is the requirement that the subjects be present.
+genuinely signed. The fix is the requirement that the subject\idx{Subject}s be present.
 
 \emph{Substitution of the payload}: the adversary presents a different
-ciphertext, or the same ciphertext with a different manifest. The AEAD's
-associated data catches it, because the associated data is the manifest.
+ciphertext, or the same ciphertext with a different manifest. The AEAD\idx{Authenticated encryption}'s
+associated data\idx{Associated data} catches it, because the associated data is the manifest.
 
 \section{The two mechanisms, and what each covers}
 \label{sec:two-mechanisms}
@@ -57,7 +57,7 @@ data is fixed.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_aad_binding.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_aad\_binding.pdf}
 \caption{The two coverings. The signature covers the manifest, including the
 ciphertext digest. The associated data covers the manifest header, and the
 ciphertext is bound to it by the AEAD tag.}
@@ -70,7 +70,7 @@ ciphertext is bound to it by the AEAD tag.}
 \begin{theorem}[Four-way binding]
 \label{thm:four-way-binding-2}
 Let $\aead = (\enc, \dec)$ be a secure AEAD with associated data, let
-$K_{\enc}$ be derived from a key-establishment secret and a context nonce by
+$K_{\enc}$ be derived from a key-establishment secret and a context nonce\idx{Nonce} by
 the derivation of Chapter~\ref{ch:key-derivation}, and let the associated
 data be the canonical encoding of the manifest header. Suppose the verifier
 accepts a bundle only when the signature over the canonical manifest verifies,
@@ -91,7 +91,7 @@ under the new associated data unless the adversary forges a tag, which
 succeeds with probability at most $\Adv^{\forge}_{\aead}(t)$. If the
 adversary instead leaves the ciphertext alone and recomputes the associated
 data, the signature no longer verifies, since the signature covers the
-manifest and the manifest changed; that requires a forgery against ML-DSA-65.
+manifest and the manifest changed; that requires a forgery against ML-DSA\idx{ML-DSA}-65.
 
 \emph{$X = D$, the ciphertext digest.} The change alters the manifest but not
 the header, so the associated data is unchanged and the AEAD opens the
@@ -105,7 +105,7 @@ the manifest is internally consistent, and the verifier's step nine catches it
 because the digest of the received ciphertext no longer matches the recorded
 one.
 
-\emph{omission.} If the adversary removes the software or the model entry, the
+\emph{omission\idx{Omission}.} If the adversary removes the software or the model entry, the
 subjects check fails before any cryptography is attempted.
 
 In each case the success probability is bounded by an advantage that is
@@ -131,7 +131,7 @@ property it could not have.
 
 Here the binding is unconditional. It holds because of the AEAD's forgery
 bound, and the AEAD's forgery bound holds because the key is secret, and the
-key is secret because it comes from ML-KEM and from nothing else. The two
+key is secret because it comes from ML-KEM\idx{ML-KEM}\idx{KEM} and from nothing else. The two
 properties that the original scheme conflated --- binding and confidentiality
 --- are now supplied by two different mechanisms, each doing the job it is
 suited to.

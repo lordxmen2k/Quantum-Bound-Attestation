@@ -1,9 +1,9 @@
 \chapter{Key Derivation: HKDF and the Discipline of Salt and Information}
 \label{ch:hkdf}
 
-Two things must hold at once for the key schedule of this protocol. The key that
+Two things must hold at once for the key schedule\idx{Key derivation} of this protocol. The key that
 protects the payload must be unpredictable, and no party without the secret may be able
-to compute it; that is the job of ML-KEM, and of nothing else. And the same secret must
+to compute it; that is the job of ML-KEM\idx{ML-KEM}\idx{KEM}, and of nothing else. And the same secret must
 never be usable in two places: a key that encrypts the payload and a key that wraps
 the payload are different keys, and two bundles must never share a key even if they
 share a secret. RFC 5869 is the tool that turns a shared secret into purpose-bound
@@ -37,7 +37,7 @@ Here \code{Hash} is the underlying hash function, \code{HashLen} is the length o
 output in octets, and \code{IKM} is the input keying material. RFC 5869, Section 2.1
 draws attention to one detail that implementations get wrong: in the extract step,
 \code{IKM} is the HMAC \emph{input}, not the HMAC key. The salt is the key of that
-HMAC call. Getting this backwards produces a derivation that looks reasonable and
+HMAC\idx{HMAC} call. Getting this backwards produces a derivation that looks reasonable and
 that no other implementation can reproduce.
 
 HMAC itself is RFC 2104, Section 2. It is
@@ -48,14 +48,14 @@ before either padding is applied.
 
 \section{The salt, and the rule for when it is absent}
 
-The salt is optional, and the rule for the absent case is precise: RFC 5869,
+The salt\idx{Salt} is optional, and the rule for the absent case is precise: RFC 5869,
 Section 2.2 says that if it is not provided, it is set to a string of HashLen zeros.
 Not an empty string. The difference is not cosmetic, because HMAC pads a short key
 with zeros to the block length, so an empty salt and a HashLen-zero salt produce the
 same HMAC key and therefore the same PRK, but a salt of some other length does not.
 
 The salt is a non-secret value, and RFC 5869, Section 3.1 says so: salt is non-secret
-and can be re-used, the use of salt adds significantly to the strength of HKDF, and
+and can be re-used, the use of salt adds significantly to the strength of HKDF\idx{HKDF}, and
 ideally the salt value is a random or pseudorandom string of the length HashLen.
 
 \section{Why there are two steps}
@@ -78,7 +78,7 @@ many of them are wanted.
 
 The counter is one octet, which fixes the output limit: RFC 5869, Section 2.3 requires
 $L \leq 255 \cdot \text{HashLen}$, and equivalently $N = \lceil L/\text{HashLen}\rceil
-\leq 255$. With SHA-384 that is 12{,}240 bytes. A request beyond that is not a
+\leq 255$. With SHA-384\idx{SHA-384} that is 12{,}240 bytes. A request beyond that is not a
 request; it is an error, and an implementation that silently returns something is
 producing keying material that no other implementation will reproduce.
 
@@ -90,8 +90,8 @@ compromise of one derived key says nothing about the other. This is what lets a
 protocol re-use one shared secret for several purposes without the purposes
 collapsing into one.
 
-The salt does not create entropy. The salt is not secret, it is not meant to be, and
-it is written into the manifest in this protocol. Every bit of secrecy in the derived
+The salt does not create entropy\idx{Entropy}. The salt is not secret, it is not meant to be, and
+it is written into the manifest\idx{Manifest} in this protocol. Every bit of secrecy in the derived
 key comes from the input keying material and from nothing else. A salt over a public
 input is a public output.
 
@@ -136,7 +136,7 @@ structure.
 Second, the expansion. With the pseudorandom key secret and uniform, the expansion is
 a pseudorandom function of the context string: an adversary who has seen the output
 of one expansion learns nothing that lets it predict the output of another expansion
-under a different context, and the chained blocks do not leak their common origin.
+under a different context, and the chained blocks do not leak their common origin\idx{Origin, transaction}.
 
 Third, the composition. The derived key is secret if and only if the pseudorandom key
 is secret, and the pseudorandom key is secret if and only if the input keying
@@ -180,7 +180,7 @@ committed in the clear, and for any low-entropy payload that commitment is a
 guess-and-check oracle.
 
 The repair is the one this protocol adopts. The four digests are not key material.
-They are the AEAD associated data, where they bind the components to the ciphertext
+They are the AEAD\idx{Authenticated encryption} associated data\idx{Associated data}, where they bind the components to the ciphertext
 without contributing any secrecy of their own, and the key material comes from the
 ML-KEM shared secret, which an attacker cannot compute.
 
@@ -189,13 +189,13 @@ ML-KEM shared secret, which an attacker cannot compute.
 The payload key is derived once per bundle:
 
 \begin{codeblock}
-K_enc = HKDF-SHA384(ikm  = ss,          # the ML-KEM shared secret
+K\_enc = HKDF-SHA384(ikm  = ss,          # the ML-KEM shared secret
                     salt = nonce,       # the 32-byte context nonce
                     info = "QBAP-v1|enc",
                     L    = 32)
 \end{codeblock}
 
-Three things about that line are worth stating. The salt is the context nonce, which
+Three things about that line are worth stating. The salt is the context nonce\idx{Nonce}, which
 is unique per bundle, so a repeated ML-KEM shared secret would still not produce a
 repeated AEAD key; this is the salt doing exactly the job it is designed for. The
 context string names the purpose, so the key that encrypts the payload cannot be

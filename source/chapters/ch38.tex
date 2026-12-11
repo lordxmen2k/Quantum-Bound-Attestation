@@ -59,9 +59,9 @@ and there is no sensible default for either.
 model artefact and a payload to a temporary directory, generates a keyring,
 seals the payload, verifies the bundle, and then presents nine cases that
 must all be rejected: the software digest swapped, the model digest
-swapped, the origin spoofed, a ciphertext bit flipped, the AEAD nonce
-replaced, the expiry backdated, the signature corrupted, the KEM
-ciphertext replaced, and the bundle replayed. It also exports an in-toto
+swapped, the origin\idx{Origin, transaction} spoofed, a ciphertext bit flipped, the AEAD\idx{Authenticated encryption} nonce\idx{Nonce}
+replaced, the expiry backdated, the signature\idx{Signature} corrupted, the KEM\idx{KEM}
+ciphertext replaced, and the bundle replayed. It also exports an in-toto\idx{in-toto}
 statement and checks that the exporter refuses to sign a bundle that does
 not verify. The command exits 0 only if every one of those outcomes is the
 expected one.
@@ -73,7 +73,7 @@ when every check passes and 1 otherwise.
 \paragraph{keygen} writes a keyring to \code{--out}, by default
 \code{qbap-keys.json}, and stamps it with the signer identity given by
 \code{--signer-id}, by default \code{signer-1}. The keyring holds the
-recipient's ML-KEM key pair and the signer's ML-DSA key pair.
+recipient's ML-KEM\idx{ML-KEM} key pair and the signer's ML-DSA\idx{ML-DSA} key pair.
 
 \paragraph{trust} writes a trust anchor to \code{--out}, by default
 \code{qbap-trust.json}, from the keyring at \code{--keys}.
@@ -86,7 +86,7 @@ required, and optionally the software and model artefacts to bind from
 window in seconds with \code{--expires-in}, by default 3600.
 
 The requirement that the four components travel together is enforced at
-the command line and not only in the library. A sealing command that omits
+the command line and not only in the library. A sealing command that omits\idx{Omission}
 \code{--software} and \code{--model} fails with one line:
 
 \begin{codeblock}
@@ -111,7 +111,7 @@ against the local files named by \code{--software} and \code{--model}.
 
 \paragraph{in-toto} reads a bundle from \code{--bundle}, and optionally
 reads a keyring from \code{--keys}. Passing the keyring is what makes the
-exported envelope carry a DSSE-native signature; without it the export
+exported envelope carry a DSSE\idx{DSSE}-native signature; without it the export
 fails rather than producing an envelope that authenticates nothing.
 
 \section{A worked example}
@@ -166,9 +166,9 @@ second time. The nonce was recorded only after the first verification
 succeeded, and the second attempt finds it there.
 
 The bundle the sealing command writes is a JSON object with four members:
-the envelope version, the manifest, the base64 ciphertext and the base64
+the envelope version, the manifest\idx{Manifest}, the base64 ciphertext and the base64
 signature. The manifest has five parts --- the protocol version, the
-algorithm identifiers, the signer identity, the subject map and the
+algorithm identifiers, the signer identity, the subject\idx{Subject} map and the
 context --- and the subject map holds one entry for each bound artefact,
 each a name and a digest of the form \code{sha384:<hex>}. The context holds
 the origin, the nonce, the issue time and the expiry, and the expiry is
@@ -201,7 +201,7 @@ identity and the manifest signature, so that the two signatures in the
 envelope cross-reference one another.
 
 The two artefact flags on \code{verify} deserve a word, because they are
-the flags that most deployments will leave out. They ask the verifier to
+the flags that most deployments will leave out. They ask the verifier\idx{Verifier} to
 compare the digests in the manifest against the files the verifier actually
 holds, and the verification refuses a partial answer: if the manifest binds
 both a software artefact and a model, then a check that examines only the
@@ -213,7 +213,7 @@ bytes are the ones installed.
 \section{What the trust anchor contains, and why}
 \label{sec:trust}
 
-The trust anchor is the file a verifier is given. It contains the public
+The trust anchor\idx{Trust anchor} is the file a verifier is given. It contains the public
 key of each signer, indexed by signer identity, and the recipient's ML-KEM
 decapsulation key. The decapsulation key is present because the verifier
 has to open the payload; the key establishment is to the recipient, and the
@@ -221,9 +221,9 @@ recipient is the verifier in the deployment the implementation assumes.
 
 What the trust anchor does not contain is the signer's private key. That
 omission is deliberate and is the point of the separate command: the
-attester holds a keyring with the ML-KEM key pair and the ML-DSA private
+attester\idx{Attester} holds a keyring with the ML-KEM key pair and the ML-DSA private
 key, and the verifier holds a trust anchor with the ML-DSA public key and
-the ML-KEM decapsulation key. The material that can create an attestation
+the ML-KEM decapsulation key. The material that can create an attestation\idx{Attestation}
 never leaves the attester, and the material that can open a payload never
 has to be co-located with it.
 

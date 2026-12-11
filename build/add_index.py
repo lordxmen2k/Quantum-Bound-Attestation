@@ -2,17 +2,19 @@
 """Insert index marks into the chapter sources.
 
 One mark per term per chapter: the first occurrence of the term in each
-chapter file gets an \\idx{entry} immediately after it.
+chapter file gets an index mark immediately after it.
 
 The script is idempotent and safe to re-run: it removes every mark it has
 placed before it places any, so a mark can never end up nested inside
-another one. A nested \\index is a runaway recursion, and the build dies
-with a TeX capacity error that explains nothing.
+another one. A nested index is a runaway recursion, and the build dies with
+a TeX capacity error that explains nothing.
 
-Marks are not placed inside a \\label, a heading, a \\caption or an \\item
+Marks are not placed inside a label, a heading, a caption or an item
 argument, because those are written to an auxiliary file and read back,
-where an \\index expands again. Nor inside a verbatim region, where the
-mark would be printed as literal text.
+where the index expands again. Nor inside a verbatim region, where the mark
+would be printed as literal text.
+
+Usage:  python3 build/add_index.py
 """
 import glob
 import os
@@ -20,51 +22,64 @@ import re
 import sys
 
 TERMS = [
-    ("Agility", r"crypto-agilit|agility"),
-    ("Algorithm identifier", r"algorithm identifier"),
-    ("Attack, chosen-ciphertext", r"chosen-ciphertext"),
-    ("Certificate transparency", r"Certificate Transparency"),
-    ("Composite signature", r"composite"),
-    ("Confidentiality window", r"confidentiality window"),
-    ("Cost curve", r"cost curve"),
-    ("CRQC", r"CRQC|cryptographically relevant quantum computer"),
-    ("Census", r"census"),
-    ("Deprecated, NIST sense", r"deprecated"),
-    ("Disallowed, NIST sense", r"disallowed"),
-    ("Edge migration", r"perimeter"),
-    ("Exposure fraction", r"exposed fraction"),
-    ("FIPS 203", r"FIPS 203"),
-    ("FIPS 204", r"FIPS 204"),
-    ("FIPS 205", r"FIPS 205"),
-    ("Forward secrecy", r"forward secrecy"),
-    ("Galactic", r"galactic"),
-    ("Gidney, Craig", r"Gidney"),
-    ("Harvest now, decrypt later", r"harvest.now"),
+    ("Associated data", r"associated data"),
+    ("Attestation", r"remote attestation|attestation"),
+    ("Attester", r"attester"),
+    ("Authenticated encryption", r"authenticated encryption|AEAD"),
+    ("Binding, four-way", r"four-way binding|four way binding"),
+    ("Canonicalisation", r"canonicali[sz]"),
+    ("CBD, centred binomial", r"centred binomial|CBD"),
+    ("Certificate", r"certificate"),
+    ("Collision resistance", r"collision resistance|collision-resistant"),
+    ("Compression", r"Compress_|compression"),
+    ("Decapsulation", r"decapsulat"),
+    ("DSSE", r"DSSE"),
+    ("Entropy", r"entropy"),
+    ("Explicit rejection", r"explicit rejection"),
+    ("Fiat-Shamir with aborts", r"Fiat-Shamir"),
+    ("FO transform", r"Fujisaki-Okamoto|FO transform"),
+    ("GCM", r"GCM|Galois/Counter"),
+    ("GHASH", r"GHASH"),
     ("HQC", r"HQC"),
-    ("Hybrid key exchange", r"hybrid"),
+    ("HKDF", r"HKDF"),
+    ("HMAC", r"HMAC"),
     ("Implicit rejection", r"implicit rejection"),
-    ("Inventory, cryptographic", r"inventory"),
-    ("Key establishment", r"key establishment"),
-    ("Key management", r"key management"),
-    ("Legacy use", r"legacy use"),
+    ("in-toto", r"in-toto"),
+    ("KEM", r"key encapsulation|KEM"),
+    ("Key derivation", r"key derivation|key schedule"),
+    ("Key separation", r"key separation|separation of key"),
+    ("K-PKE", r"K-PKE"),
     ("Lattice, module", r"module lattice"),
-    ("Legacy verifier", r"legacy verifier|verifier"),
-    ("Logical qubit", r"logical qubit"),
-    ("Migration duration", r"migration duration|migration time"),
+    ("Length extension", r"length extension|length-extension"),
+    ("Manifest", r"manifest"),
     ("ML-DSA", r"ML-DSA"),
     ("ML-KEM", r"ML-KEM"),
-    ("Physical qubit", r"physical qubit"),
-    ("Quantum computer, cryptographically relevant", r"quantum computer"),
-    ("RFC 10024", r"RFC 10024"),
-    ("RFC 9881", r"RFC 9881"),
-    ("RFC 10073", r"RFC 10073"),
+    ("Nonce", r"nonce"),
+    ("Nonce reuse", r"nonce reuse|reusing a nonce|nonce is reused"),
+    ("NTT", r"number theoretic transform|NTT"),
+    ("Omission", r"omission|omits|omitted"),
+    ("Origin, transaction", r"\borigin\b"),
+    ("PAE", r"pre-authentication encoding|PAE"),
+    ("Preimage resistance", r"preimage"),
+    ("Provenance", r"provenance"),
+    ("Public key encryption", r"public key encryption"),
+    ("Quantum resistance", r"quantum-resistant|quantum resistance"),
+    ("Random oracle", r"random oracle"),
+    ("Replay", r"replay"),
     ("Revocation", r"revocation|revoke"),
-    ("Root certificate", r"root certificate|the root\b"),
-    ("SIKE", r"SIKE"),
-    ("SLH-DSA", r"SLH-DSA"),
-    ("Threshold", r"threshold"),
+    ("Salt", r"\bsalt\b"),
+    ("Security category", r"security category|category [1-5]"),
+    ("SHA-384", r"SHA-384"),
+    ("Signature", r"signature"),
+    ("Signing oracle", r"signing oracle"),
+    ("SLSA", r"SLSA"),
+    ("Software provenance", r"software provenance|supply chain"),
+    ("Subject", r"\bsubject"),
+    ("Substitution", r"substitut"),
+    ("Transparency log", r"transparency log"),
     ("Trust anchor", r"trust anchor"),
-    ("Weis, Stephen", r"Weis"),
+    ("Verifier", r"verifier"),
+    ("Relying party", r"relying party"),
     ("X.509", r"X\.509"),
 ]
 

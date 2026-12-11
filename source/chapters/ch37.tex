@@ -15,7 +15,7 @@ validation.
 Nothing has been validated. What has been shown is that the implementation
 is deterministic: that it produces the same output when given the same
 input. A deterministic wrong implementation is wrong. If the code computes
-the number theoretic transform with the wrong twiddle factor, and the test
+the number theoretic transform\idx{NTT} with the wrong twiddle factor, and the test
 harness calls the same code to compute the expected value, the harness will
 confirm the wrong answer, and it will confirm it exactly, because the wrong
 answer is reproducible.
@@ -73,8 +73,8 @@ published, the comparison can be repeated by a reader with no network, no
 JavaScript runtime and no third-party library at all: the self-test carries
 the SHA-256 hashes of the artefacts the oracle produced and compares the
 implementation against them, so the four known-answer comparisons --- the
-ML-KEM key pair, the ML-KEM ciphertext and shared secret, the ML-DSA key
-pair and the ML-DSA signature --- take under a second on a machine with no
+ML-KEM\idx{ML-KEM}\idx{KEM} key pair, the ML-KEM ciphertext and shared secret, the ML-DSA\idx{ML-DSA} key
+pair and the ML-DSA signature\idx{Signature} --- take under a second on a machine with no
 outbound connectivity. The oracle calls are the part that needs the oracle,
 and they are the part that establishes that the published vectors deserve
 the trust placed in them.
@@ -100,14 +100,22 @@ ML-DSA-65 keygen, sign and verify against the published vectors & oracle to this
 ML-DSA-65 signature verified by the oracle & oracle to this & 3 \\
 ML-KEM-768 over 25 random seeds: keys, ciphertext and secret & oracle to this & 100 \\
 ML-KEM-768 mutual decapsulation over the same seeds & both ways & 50 \\
-ML-KEM-768 implicit rejection on a corrupted ciphertext & both ways & 20 \\
+ML-KEM-768 implicit rejection\idx{Implicit rejection} on a corrupted ciphertext & both ways & 20 \\
 Determinism, sizes and secret-key layout & this to itself & 10 \\
 Input validation on malformed arguments & this to itself & 6 \\
-AES-256-GCM against the platform's cryptography library & both ways & 40 \\
-HKDF-SHA384 against the platform's cryptography library & both ways & 10 \\
+AES-256-GCM\idx{GCM} against the platform's cryptography library & both ways & 40 \\
+HKDF\idx{HKDF}-SHA384 against the platform's cryptography library & both ways & 10 \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_oracle_matrix.pdf}
+\caption{The validation matrix: what is compared with what, in which
+direction, and how many cases.}
+\label{fig:oracle-matrix}
+\end{figure}
 
 \paragraph{The conformance suite.} Thirty-three checks: twenty-seven
 comparisons of the implementation's output against the published vectors,
@@ -138,7 +146,7 @@ five corrupted ciphertexts.
 
 \paragraph{The symmetric comparisons.} Forty AES-256-GCM cases and ten
 HKDF-SHA384 cases, each byte-exact against the platform's own cryptography
-library, over random keys, nonces, plaintexts and associated data. These
+library, over random keys, nonces, plaintexts and associated data\idx{Associated data}. These
 are not cryptographic claims; they are claims of correctness of a
 construction, and a construction is either the same function or a different
 one. The associated data in these comparisons is not empty, because the
@@ -152,7 +160,7 @@ generation, encapsulation and decapsulation vectors of FIPS 203, the
 ML-DSA-65 key generation and deterministic signature vectors of FIPS 204,
 the implicit-rejection case, and six end-to-end protocol checks covering
 the seal-and-verify round trip, the refusal to seal without the model
-binding, the refusal to export an unsigned in-toto envelope, the
+binding, the refusal to export an unsigned in-toto\idx{in-toto} envelope, the
 verification of a signed in-toto envelope, and the rejection of a tampered
 model digest.
 
@@ -201,13 +209,13 @@ asserts a rejection is only worth writing if the rejection is the thing
 that makes it pass. So the tests do not merely check that an exception was
 raised; they check what the exception says. A tampered model digest must
 produce a failure naming the signature; a replayed bundle must produce one
-naming the nonce; a swapped local artefact must produce one naming the
+naming the nonce\idx{Nonce}; a swapped local artefact must produce one naming the
 mismatch. A test that passed because the code crashed on an unrelated line
 would fail, because the message would not match.
 
 The third is that the required-to-fail cases are enumerated. The
 demonstration runs nine: the software digest swapped, the model digest
-swapped, the origin spoofed, a ciphertext bit flipped, the AEAD nonce
+swapped, the origin\idx{Origin, transaction} spoofed, a ciphertext bit flipped, the AEAD\idx{Authenticated encryption} nonce
 replaced, the expiry backdated, the signature corrupted, the KEM ciphertext
 replaced, and the bundle replayed. Each must be rejected, and the run
 reports a failure if any of them is accepted. The regression suite extends

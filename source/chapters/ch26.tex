@@ -28,21 +28,21 @@ recorded its SHA-256, line count and modification time, and re-confirmed the
 hash after the last test run, so that every result is a statement about one
 specific file. Eleven attack scripts were
 written during the review, each attacking one hypothesis: that the digests
-are bound, that the key schedule separates the components, that no path
+are bound, that the key schedule\idx{Key derivation} separates the components, that no path
 fails open, and that the export is faithful to what was signed.
 
 The claim under test was written down before the attacks: binding the four
-component digests as AEAD associated data, rather than as key material,
+component digests as AEAD\idx{Authenticated encryption} associated data\idx{Associated data}, rather than as key material,
 means that if any of the four is altered, verification must fail. That
 sentence is the whole design, and it is a statement about alteration. It says
-nothing about omission, and the review found that the difference matters.
+nothing about omission\idx{Omission}, and the review found that the difference matters.
 
 One rule governed what could be written down as a finding: a finding counts
 only if a test can demonstrate it. Every entry in the report is paired with a
 reproduction, and a result that could not be reproduced was withdrawn: a
 harness reported forty-nine acceptances, and the review established that all
 forty-nine were the reviewer's own path handling adding harmless top-level
-keys to a bundle, not manifest mutations.
+keys to a bundle, not manifest\idx{Manifest} mutations.
 
 \section{The two verdicts}
 \label{sec:the-two-verdicts}
@@ -54,31 +54,31 @@ alteration and failed for omission.
 233 recursive mutations over the manifest, deleting, nulling, emptying and
 retyping every leaf at every depth, and 22 targeted substitutions of
 individual signed fields. Every one of them was rejected. Substituting the
-software digest, the model digest, the origin, the context nonce, the expiry,
+software digest, the model digest, the origin\idx{Origin, transaction}, the context nonce\idx{Nonce}, the expiry,
 the issue time, the algorithm identifiers, the signer identifier, the
-version, the KEM ciphertext, the AEAD nonce or the ciphertext digest produced
+version, the KEM\idx{KEM} ciphertext, the AEAD nonce or the ciphertext digest produced
 \code{SIGNATURE INVALID}, and replacing the ciphertext itself produced
 \code{CIPHERTEXT DIGEST MISMATCH}. The reason is structural rather than
-incidental: the signature covers the canonical bytes of the manifest, and the
+incidental: the signature\idx{Signature} covers the canonical bytes of the manifest, and the
 manifest contains all four digests, so altering any of them changes the
 signed message.
 
 The strongest result of the review is the one that was not asked for. The
 reviewer re-signed a tampered manifest with the legitimate signer's own key.
-The bundle then carried a valid, freshly issued ML-DSA-65 signature over the
+The bundle then carried a valid, freshly issued ML-DSA\idx{ML-DSA}-65 signature over the
 tampered manifest, and it was still rejected, this time by the AEAD rather
 than by the signature. The two bindings are independent, and either one alone
 detects the alteration.
 
 \emph{Omission binding is not secure.} The protocol permitted a manifest with
-zero, one or two of the four components, and the verifier accepted all of
+zero, one or two of the four components, and the verifier\idx{Verifier} accepted all of
 them. A bundle that bound only the origin and the payload was
 indistinguishable, at the protocol layer, from a bundle that bound all four.
 The AEAD binds whatever is present; nothing in the protocol asserts that all
 four are present.
 
 A quieter gap came with the same verdict. The verifier does not compare the
-subject digests against the artefacts it actually holds, unless the operator
+subject\idx{Subject} digests against the artefacts it actually holds, unless the operator
 asks it to. The signature proves that these digests were signed;
 it does not prove that these are the bytes installed on this machine.
 
@@ -91,8 +91,8 @@ which material the protocol rejects becomes material the protocol signs.
 \subsection{F1 --- The default export produces an unsigned envelope}
 \label{sec:f1}
 
-The in-toto export is the deliverable that connects this protocol to
-existing provenance tooling, and it is the shape the design review calls the
+The in-toto\idx{in-toto} export is the deliverable that connects this protocol to
+existing provenance\idx{Provenance} tooling, and it is the shape the design review calls the
 profile rather than the protocol. Run with no signing key, the exporter
 emitted an envelope whose signature list was empty:
 \code{envelope['signatures'] = []}. The envelope then carried the origin,
@@ -127,7 +127,7 @@ returns an envelope whose exported origin is \code{spiffe://ATTACKER/evil},
 carrying one signature, which the library's own in-toto verifier confirms as
 valid. A bundle the protocol rejects comes back with a fresh, valid
 signature over the attacker's manifest. Any service that exposes the export
-step to bundles it did not produce is an attestation-signing oracle.
+step to bundles it did not produce is an attestation\idx{Attestation}-signing oracle\idx{Signing oracle}.
 
 \section{The twelve findings of lower severity}
 \label{sec:lower-severity-findings}
@@ -137,7 +137,7 @@ Five findings were graded medium.
 \emph{F4.} The algorithm identifiers in the manifest were never validated by
 the verifier, and a false claim about them was exported downstream: a bundle
 re-sealed consistently with the identifiers claiming MD5, ML-DSA-44,
-ML-KEM-512 and AES-128-GCM was accepted, and the lie was carried into the
+ML-KEM\idx{ML-KEM}-512 and AES-128-GCM\idx{GCM} was accepted, and the lie was carried into the
 exported statement. No downgrade was possible: the code always used the
 strong algorithms.
 
@@ -155,7 +155,7 @@ exporter.
 implementation's own comment, which says the nonce is recorded only after
 every check has passed. The comparison ran after the nonce had been recorded,
 so a verifier handed the wrong local model file could not afterwards accept
-the legitimate bundle: the second attempt was rejected as a replay.
+the legitimate bundle: the second attempt was rejected as a replay\idx{Replay}.
 
 \emph{F8.} Replay protection was opt-in and off by default: three
 consecutive verifications of the same bundle, without a ledger, all
@@ -200,7 +200,7 @@ software and not the model was told nothing about the model.
 \label{sec:not-a-bug}
 
 One finding was recorded as a design gap rather than a defect: \emph{F16},
-the absence of independent component signatures and of any revocation path.
+the absence of independent component signatures and of any revocation\idx{Revocation} path.
 The design review asks for the software and the model to be signed under
 their own keys, so that each can be revoked independently, and for the
 manifest to reference those signatures. The implementation binds both
@@ -212,10 +212,10 @@ is a shape the code was never asked to have.
 \label{sec:what-was-confirmed}
 
 A review that reports only failures misrepresents the protocol. Four
-properties were tested, and held. The key separation held: with the KEM
+properties were tested, and held. The key separation\idx{Key separation} held: with the KEM
 shared secret pinned, the derived key was identical for an honest and an
 adversarial set of component digests, the direct experimental confirmation
-that no digest is key material; the salt of the derivation was exactly the
+that no digest is key material; the salt\idx{Salt} of the derivation was exactly the
 context nonce; and the associated data computed at sealing time was
 byte-identical to the one computed at verification time. The canonicalisation
 admitted no collision. No path inside the verification routine failed open:
@@ -263,7 +263,7 @@ loads; removing it is a property of how the verifier host is provisioned.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_attack_map.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_attack\_map.pdf}
 \caption{The sixteen findings mapped onto the layers of the protocol:
 encoding, key schedule, sealing, verification, export and operations.}
 \label{fig:attack-map}

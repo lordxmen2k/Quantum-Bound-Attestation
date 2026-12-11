@@ -1,5 +1,0 @@
-\documentclass[11pt,twoside,openany]{book}
-\input{preamble}
-\begin{document}
-\input{chapters/ch12}
-\end{document}

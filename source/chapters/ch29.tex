@@ -5,7 +5,7 @@
 \label{ch:nonce-and-clock}
 
 Three timers run against this protocol, and only one of them is inside the
-bundle. The AEAD's nonce must never repeat under a key, and the protocol
+bundle. The AEAD\idx{Authenticated encryption}'s nonce\idx{Nonce} must never repeat under a key, and the protocol
 takes care of that by construction. The expiry field must be compared
 against a clock, and the clock is outside the bundle and outside the
 protocol's control. The rollback problem is not a timer at all, and it is
@@ -14,7 +14,7 @@ the one that a nonce ledger does not solve on its own.
 \section{The nonce discipline of GCM}
 \label{sec:gcm-nonce-discipline}
 
-AES in Galois/Counter Mode encrypts a message by generating a keystream and
+AES in Galois/Counter\idx{GCM} Mode encrypts a message by generating a keystream and
 combining it with the plaintext, and the keystream is indexed by a counter
 that starts from the initialisation vector. NIST SP 800-38D is explicit
 about what the initialisation vector must satisfy: for a given key, the
@@ -35,26 +35,26 @@ cheaper, and the confidentiality of the plaintext is lost before the
 authentication is even considered.
 
 The standard's tables bound the length of the initialisation vector, of the
-associated data and of the plaintext for each permitted tag length. This
+associated data\idx{Associated data} and of the plaintext for each permitted tag length. This
 protocol uses the 96-bit initialisation vector and a 128-bit tag, which is
 the combination the standard's tables cover most widely, and it places no
-limit on the associated data beyond the length of the manifest.
+limit on the associated data beyond the length of the manifest\idx{Manifest}.
 
 This protocol uses two nonces, and they should not be confused. The AEAD
 nonce is 12 bytes of fresh randomness, generated at sealing time and
-carried in the manifest alongside the KEM ciphertext; it is the GCM
+carried in the manifest alongside the KEM\idx{KEM} ciphertext; it is the GCM
 initialisation vector. The context nonce is 32 bytes, carried in the signed
-context, and it is the salt of the key derivation. They are independent
+context, and it is the salt\idx{Salt} of the key derivation\idx{Key derivation}. They are independent
 values with independent jobs, and the AEAD nonce is not derived from the
 context nonce, nor the other way round. The one property both share is that
-the manifest's signature covers them, so an adversary cannot substitute one
+the manifest's signature\idx{Signature} covers them, so an adversary cannot substitute one
 for another without invalidating the bundle.
 
 \section{Why the context nonce is not a counter}
 \label{sec:why-the-context-nonce-is-random}
 
 The key derivation takes the context nonce as its salt:
-$$K_{\enc} = \mathsf{HKDF}\text{-}\mathsf{SHA384}\bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\ \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\ L = 32\bigr).$$
+$$K\_{\enc} = \mathsf{HKDF\idx{HKDF}}\text{-}\mathsf{SHA384}\bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\ \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\ L = 32\bigr).$$
 The consequence is that two bundles with the same context nonce derive the
 same encryption key, provided they share the KEM shared secret, which two
 bundles for the same recipient do. The context nonce is therefore not a
@@ -93,7 +93,7 @@ the kind of parameter that belongs in tests rather than in production code.
 The manifest carries two timestamps: the time at which the bundle was issued
 and the time at which it expires. Both are written in a single fixed
 format, UTC to the second, and both are signed, so neither can be moved
-without invalidating the bundle, and both are enforced by the verifier
+without invalidating the bundle, and both are enforced by the verifier\idx{Verifier}
 rather than by the artefact. A timestamp that does not parse is a rejected
 bundle rather than an unhandled exception. A bundle whose expiry has
 passed is refused with \code{EXPIRED}, and a bundle whose issue time lies in
@@ -106,7 +106,7 @@ protocol reaches the end of what it can enforce. A verifier whose clock is
 wrong --- set back by an hour, or controlled by an adversary --- will accept
 bundles that have expired and reject bundles that have not. No field of the
 manifest can repair this, because the fields are signed and the clock is
-not. The trust anchor for time is the host, and the protocol's contribution
+not. The trust anchor\idx{Trust anchor} for time is the host, and the protocol's contribution
 is to make the comparison explicit and to record the timestamps that the
 comparison is made against.
 
@@ -150,7 +150,7 @@ issue time it has accepted, and refuses any bundle issued at or before it,
 detects the rollback: the older bundle carries an earlier issue time. The
 state grows by one number rather than by one line per bundle, and the
 comparison is a timestamp comparison rather than a set membership test. The
-alternative is a monotonic sequence number issued by the attester and
+alternative is a monotonic sequence number issued by the attester\idx{Attester} and
 recorded by the verifier, which is stronger, because it does not depend on
 the clocks of two parties agreeing.
 
@@ -158,14 +158,14 @@ There is a second answer, and it is the one the expiry field already
 provides. An adversary can only roll back to a bundle that has not expired,
 so the rollback window is bounded by the expiry period. A deployment that
 sets a short expiry, in the reference implementation one hour by default,
-bounds the window at the cost of more frequent re-attestation. Neither
+bounds the window at the cost of more frequent re-attestation\idx{Attestation}. Neither
 answer is a substitute for the other: the ledger's monotonicity stops the
 rollback inside the window, and the window bounds what an adversary can
 achieve when the ledger is not shared between verifiers.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_rollback.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_rollback.pdf}
 \caption{Rollback: an older bundle that is still inside its expiry window,
 and a ledger that distinguishes it from the current one.}
 \label{fig:rollback}
@@ -183,7 +183,7 @@ the clock is outside the bundle. A wrong clock is a property of the host,
 not a defect in the protocol.
 \item Taking the time from the caller is what makes expiry testable; the
 price is that the library trusts its caller to get it right.
-\item A nonce ledger detects replay but not rollback, because the rolled-back
+\item A nonce ledger detects replay\idx{Replay} but not rollback, because the rolled-back
 bundle carries a nonce the ledger has never seen. Detecting rollback needs
 a record of the bundles seen, such as the highest issue time accepted.
 \end{keytakeaways}

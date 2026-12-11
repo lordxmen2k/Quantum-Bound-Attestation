@@ -4,11 +4,11 @@
 \chapter{Key Discovery: X.509 and the Post-Quantum Identifiers}
 \label{ch:x509}
 
-A bundle carries a signature, and a signature is worthless to a verifier that
+A bundle carries a signature\idx{Signature}, and a signature is worthless to a verifier\idx{Verifier} that
 cannot find the public key to check it against. Finding that key is a
 discovery problem, and in a post-quantum deployment it acquires a second
 dimension: the identifier that names the key has to name a post-quantum
-algorithm, and it has to be an identifier that the trust anchor's registry
+algorithm, and it has to be an identifier that the trust anchor\idx{Trust anchor}'s registry
 actually contains. An object identifier nobody has registered is not a key
 identifier. It is a string.
 
@@ -17,7 +17,7 @@ identifier. It is a string.
 
 The problem splits into two questions, and the specifications that answer them
 are different documents. The first is how the verifier gets the key at all: a
-certificate chains to a trust anchor, and in the deployment ecosystem around
+certificate\idx{Certificate} chains to a trust anchor, and in the deployment ecosystem around
 this protocol the short-lived certificates are found through a Certificate
 Transparency log --- RFC 6962, and RFC 9162, which is version 2.0 of that
 protocol and obsoletes it. Both are Experimental, and neither decides trust.
@@ -31,7 +31,7 @@ of the IETF's PKIX algorithm registry come in.
 \section{ML-KEM in X.509}
 \label{sec:x509-mlkem}
 
-RFC 9935 specifies the algorithm identifiers for ML-KEM in X.509. It is a
+RFC 9935 specifies the algorithm identifiers for ML-KEM\idx{ML-KEM}\idx{KEM} in X.509\idx{X.509}. It is a
 Proposed Standard, published in March 2026, and it defines three object
 identifiers, placed under a new arc:
 
@@ -64,12 +64,12 @@ the certificate. The second rule reflects what an ML-KEM key is: a key
 encapsulation key, used to establish a shared secret, and not a signing key.
 In this protocol it is the verifier's key that such a certificate names --- the
 encapsulation key to which a sender encapsulates, and the decapsulation key
-that turns the encapsulated secret into the key schedule's input.
+that turns the encapsulated secret into the key schedule\idx{Key derivation}'s input.
 
 \section{ML-DSA in X.509}
 \label{sec:x509-mldsa}
 
-The corresponding document for ML-DSA is RFC 9881, a Standards Track
+The corresponding document for ML-DSA\idx{ML-DSA} is RFC 9881, a Standards Track
 specification published in October 2025. Its identifiers sit on a different
 arc:
 
@@ -134,7 +134,7 @@ arithmetic that decides whether a device can hold one. The second cost is the
 number of verifiers that must be trusted. A composite signature is acceptable
 only while both component keys are acceptable, so a verifier must implement
 both algorithms, hold both public keys, and enforce two key lifecycles whose
-expiry, rotation and revocation are separate events.
+expiry, rotation and revocation\idx{Revocation} are separate events.
 
 \section{Hybrids, and the order of the components}
 \label{sec:x509-order}
@@ -188,15 +188,15 @@ of the book has used.
 The bundle names the algorithms it used, because a verifier cannot interpret
 bytes whose algorithm it does not know: it must know how to hash, how to
 verify, how to decapsulate and how to open. The declaration is inside the
-signed manifest, so it is authenticated: an adversary who rewrites it breaks
+signed manifest\idx{Manifest}, so it is authenticated: an adversary who rewrites it breaks
 the signature. Authentication is not authorisation, and the declaration is a
 claim, not a decision.
 
 The trust anchor names the algorithms it will accept, because that set is a
 property of the deployment rather than of the bundle. The reference
 implementation compares the declared set as a whole, by equality, against the
-set it is configured to accept: a bundle that declares a different AEAD is
-rejected, and so is one that omits a member or adds one. The verifier's check
+set it is configured to accept: a bundle that declares a different AEAD\idx{Authenticated encryption} is
+rejected, and so is one that omits\idx{Omission} a member or adds one. The verifier's check
 is therefore an intersection, and when the intersection is empty the bundle is
 refused by policy --- which is a different outcome from a signature that
 fails to verify, and a different one that a consumer should report differently.
@@ -214,7 +214,7 @@ than by two identifiers in one certificate.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_x509_map.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_x509\_map.pdf}
 \caption{How a verifier finds the key: from the trust anchor, through the
 certificate, to the algorithm identifier that names the post-quantum key.}
 \label{fig:x509-map}

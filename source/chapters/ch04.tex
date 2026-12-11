@@ -17,10 +17,10 @@ distinguish a good one, and it is worth being exact about each.
 
 \emph{Preimage resistance}: given $y \in \{0,1\}^{n}$, it is computationally
 infeasible to find any $x$ with $H(x) = y$. This is the property an attacker
-needs in order to forge a signature over a document whose digest it cannot
+needs in order to forge a signature\idx{Signature} over a document whose digest it cannot
 compute.
 
-\emph{Second-preimage resistance}: given $x$, it is computationally infeasible
+\emph{Second-preimage\idx{Preimage resistance} resistance}: given $x$, it is computationally infeasible
 to find $x' \neq x$ with $H(x') = H(x)$. This is the property that makes a
 digest a commitment: once the digest of a file is published, the file cannot be
 swapped for a different file.
@@ -32,7 +32,7 @@ who can produce two colliding files can take a signature over one and present
 the other.
 
 The relationships are worth stating. Preimage resistance implies second-preimage
-resistance. Second-preimage resistance and collision resistance are not known to
+resistance. Second-preimage resistance and collision resistance\idx{Collision resistance} are not known to
 be equivalent: collision resistance implies second-preimage resistance, but the
 converse is not known, and the standard techniques that give collision
 resistance are considerably stronger than those that give second-preimage
@@ -48,7 +48,7 @@ authenticity claim, because no key is involved in producing it.
 
 The proposal this book assesses was a \emph{triple hash}: the four digests
 were to be combined and then hashed again, more than once, before entering the
-key schedule. The intuition behind this is that a second layer of hashing
+key schedule\idx{Key derivation}. The intuition behind this is that a second layer of hashing
 cannot be undone, so an adversary who substitutes one of the four digests
 cannot produce the same combined value.
 
@@ -62,7 +62,7 @@ less collision-resistant than its parts. It is not more binding, because
 binding was never what was missing.
 
 There is a sharper way to see this, in the language the next chapter develops.
-For any deterministic function $g$, the entropy of $g(X)$ is at most the
+For any deterministic function $g$, the entropy\idx{Entropy} of $g(X)$ is at most the
 entropy of $X$:
 $$H(g(X)) \leq H(X).$$
 The inequality is tight whenever $g$ is injective, and the reason is structural:
@@ -75,7 +75,7 @@ domains, but it is not a secret one.
 \section{What a salt does, and what it does not do}
 \label{sec:salt}
 
-A salt is a value added to a hash input to make the result depend on more than
+A salt\idx{Salt} is a value added to a hash input to make the result depend on more than
 the message. The word comes from password hashing, where it is an essential
 defence against precomputation: two users who choose the same password get
 different stored values, and an attacker who has precomputed a table of
@@ -90,7 +90,7 @@ value that had none. If the salted value is public --- and the four digests are
 public --- then the salted value is public, and any secret salt that was used
 to make it less predictable has simply become the secret.
 
-The length-extension weakness of the Merkle-Damgard construction is the reason
+The length-extension\idx{Length extension} weakness of the Merkle-Damgard construction is the reason
 this is not a footnote. In a construction of the form $H(k \| m)$, where the
 digest of a message under a secret key is published, an adversary who knows
 $H(k \| m)$ and the length of $k$ can compute $H(k \| m \| \mathrm{pad} \|
@@ -129,8 +129,8 @@ MAC & holder of the shared key & That a party holding the key produced the
 message \\
 Signature & holder of the private key & That the key holder produced the
 message; transferable verification \\
-AEAD tag & holder of the key & That the ciphertext was sealed by a key holder
-over the associated data \\
+AEAD\idx{Authenticated encryption} tag & holder of the key & That the ciphertext was sealed by a key holder
+over the associated data\idx{Associated data} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -138,8 +138,8 @@ over the associated data \\
 The last row of Table~\ref{tab:hash-vs-sig} is the one this book needs. An AEAD
 tag over a ciphertext and its associated data establishes a relation between two
 objects: \emph{this ciphertext goes with this context}. It does not establish
-who produced the ciphertext, which is why the manifest is signed as well. But
-the relation it establishes is precisely the four-way binding of
+who produced the ciphertext, which is why the manifest\idx{Manifest} is signed as well. But
+the relation it establishes is precisely the four-way binding\idx{Binding, four-way} of
 Chapter~\ref{ch:four-things}.
 
 \section{Why the conjunction needs a signature, and the digests need a tag}

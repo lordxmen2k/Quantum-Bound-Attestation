@@ -7,18 +7,18 @@
 Attestation is the production of evidence about a statement about a
 computational entity, by that entity or by something that vouches for it, in a
 form that a third party can check. The vocabulary matters, and it is the
-vocabulary of RFC 9334, the IETF's architecture for remote attestation
+vocabulary of RFC 9334, the IETF's architecture for remote attestation\idx{Attestation}
 procedures. This chapter uses it.
 
 A \emph{claim} is a statement about the state of an entity: that it is running
 a particular binary, that it holds a particular key, that it was produced by a
 particular build system. A \emph{evidence} is the artefact that carries the
-claim: a signature over a measurement, a quote over a TPM, a certificate
+claim: a signature\idx{Signature} over a measurement, a quote over a TPM, a certificate\idx{Certificate}
 chain. An \emph{endorsement} is a third party's statement that a piece of
 evidence should be believed --- a certificate authority's signature on a
-certificate, a build system's attestation of a provenance statement.
+certificate, a build system's attestation of a provenance\idx{Provenance} statement.
 
-The reason the distinction exists is practical. A verifier cannot usually
+The reason the distinction exists is practical. A verifier\idx{Verifier} cannot usually
 recompute the claim. It can recompute a hash of the file on disk, but it cannot
 recompute \emph{which build system produced this file}, nor \emph{whether the
 process running this code has not been tampered with}, nor \emph{whether the
@@ -30,9 +30,9 @@ can check.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_trust_chain.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_trust\_chain.pdf}
 \caption{The trust chain of an attested deployment. Each link is checked by the
-verifier against the link above it, and the chain terminates in a trust anchor
+verifier against the link above it, and the chain terminates in a trust anchor\idx{Trust anchor}
 that the verifier holds out of band.}
 \label{fig:trust-chain}
 \end{figure}
@@ -69,7 +69,7 @@ Three words are used interchangeably in this area and should not be.
 
 \emph{Integrity} is the property that a byte string has not changed since some
 point. A hash provides it against an adversary who cannot find a collision, and
-an AEAD tag provides it against an adversary who cannot forge. Integrity says
+an AEAD\idx{Authenticated encryption} tag provides it against an adversary who cannot forge. Integrity says
 nothing about \emph{who} produced the bytes.
 
 \emph{Authentication} is the property that a message came from a particular
@@ -84,7 +84,7 @@ Provenance is the interesting one for this book, and it is the one that four
 separate digests cannot supply. A digest of a model file tells you the bits.
 It does not tell you who trained the model, on what data, under what licence,
 or whether the evaluation that certified it was ever run. Two of the primitives
-this book uses carry provenance claims: in-toto Statements and SLSA provenance
+this book uses carry provenance claims: in-toto\idx{in-toto} Statements and SLSA\idx{SLSA} provenance
 predicates, discussed in Part~VI. A digest carries none.
 
 \section{The gap that a four-way binding closes}
@@ -109,13 +109,13 @@ claim --- \emph{this model, running in this build, for this tenant, on this
 data} --- is a claim about the conjunction, and no mechanism speaks for the
 conjunction.
 
-This is the gap a four-way binding closes, and it is worth being precise about
+This is the gap a four-way binding\idx{Binding, four-way} closes, and it is worth being precise about
 what it does and does not buy. It binds the four digests to the ciphertext and
 to the signature. It therefore establishes: \emph{this bundle, with these four
 digests, was produced by the holder of the signing key, and the ciphertext was
 sealed to a key established between that party and the verifier}. It does not
 establish that the software is free of vulnerabilities, that the model is
-accurate, that the training data was lawfully obtained, or that the origin
+accurate, that the training data was lawfully obtained, or that the origin\idx{Origin, transaction}
 claim is truthful about the physical location of the device. A binding is a
 statement about the coherence of a bundle, not about the goodness of its parts.
 

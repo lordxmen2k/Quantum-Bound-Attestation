@@ -14,12 +14,12 @@
 \providecommand{\IV}{\mathsf{IV}}
 
 The payload of this protocol is protected by one cipher: AES-256 in
-Galois/Counter Mode, specified in NIST SP 800-38D. The associated data carries
+Galois/Counter\idx{GCM} Mode, specified in NIST SP 800-38D. The associated data\idx{Associated data} carries
 the four digests that bind the software artefact, the model, the transaction
-origin and the encrypted data into one unit, and the tag makes that binding
+origin\idx{Origin, transaction} and the encrypted data into one unit, and the tag makes that binding
 checkable. This chapter takes the mode apart, states the construction as the
 standard gives it, and then spends its second half on the mistake that
-destroys it: using one nonce twice under one key.
+destroys it: using one nonce\idx{Nonce} twice under one key.
 
 \section{Counter mode and the hole it leaves}
 
@@ -39,7 +39,7 @@ protects. Worse, counter-mode ciphertext is malleable, since flipping a bit of
 the ciphertext flips the corresponding bit of the plaintext.
 
 GCM's answer is to pair the counter mode with a second mechanism: a keyed hash
-over the finite field $\FF_{2^{128}}$, called GHASH, which compresses the
+over the finite field $\FF_{2^{128}}$, called GHASH\idx{GHASH}, which compresses the
 associated data and the ciphertext into one block that is then encrypted under
 the same key and truncated to the tag length. The tag turns a stream cipher
 into an authenticated one, and the associated data is what lets that tag
@@ -75,9 +75,9 @@ split the input into $m$ blocks $X_{1}, \ldots, X_{m}$, set $Y_{0} = 0^{128}$,
 set $Y_{i} = (Y_{i-1} \xor X_{i}) \bullet H$ for $i = 1, \ldots, m$, and
 return $Y_{m}$. The recurrence unrolls, because field multiplication
 distributes over exclusive-OR, to the form the standard prints: \[
-\begin{aligned} \mathsf{GHASH}_{H}(X_{1} \mathbin{\|} \cdots \mathbin{\|}
-X_{m}) &= X_{1} \bullet H^{m} \xor X_{2} \bullet H^{m-1} \\ &\quad \xor \cdots
-\xor X_{m} \bullet H . \end{aligned} \]
+\begin{aligned} \mathsf{GHASH}\_{H}(X\_{1} \mathbin{\|} \cdots \mathbin{\|}
+X\_{m}) &= X\_{1} \bullet H^{m} \xor X\_{2} \bullet H^{m-1} \\ &\quad \xor \cdots
+\xor X\_{m} \bullet H . \end{aligned} \]
 
 Every intermediate value in GCM is secret, and SP 800-38D, Section 5.3 forbids
 reusing $H$ as a public value or as an integrity check on the key. $H$ is the
@@ -87,16 +87,16 @@ one quantity an attacker must never learn.
 
 Before any keystream exists, the initialisation vector is turned into a
 128-bit pre-counter block (SP 800-38D, Algorithm 4, Step 2). For a 96-bit IV,
-\[ J_{0} = \IV \mathbin{\|} 0^{31} \mathbin{\|} 1 , \] so the nonce is used
+\[ J\_{0} = \IV \mathbin{\|} 0^{31} \mathbin{\|} 1 , \] so the nonce is used
 verbatim and the remaining 32 bits take a fixed pattern. For any other IV
 length, let $s = 128\lceil \len(\IV)/128 \rceil - \len(\IV)$; the IV is padded
 with $s$ zero bits, then 64 further zero bits, then the 64-bit representation
-of its own length, and the whole string is hashed: \[ J_{0} =
-\mathsf{GHASH}_{H}\bigl(\IV \mathbin{\|} 0^{s+64} \mathbin{\|}
-[\len(\IV)]_{64}\bigr) . \] The 96-bit case is a separate, cheaper
+of its own length, and the whole string is hashed: \[ J\_{0} =
+\mathsf{GHASH}\_{H}\bigl(\IV \mathbin{\|} 0^{s+64} \mathbin{\|}
+[\len(\IV)]\_{64}\bigr) . \] The 96-bit case is a separate, cheaper
 construction. SP 800-38D, Section 5.2.1.1 recommends that implementations
 restrict support to 96-bit IVs, for interoperability and simplicity of design;
-the reference implementation refuses any AEAD nonce that is not exactly twelve
+the reference implementation refuses any AEAD\idx{Authenticated encryption} nonce that is not exactly twelve
 bytes.
 
 \section{The authenticated encryption function}
@@ -113,8 +113,8 @@ function GCM-AEK$(\IV, P, A)$, in seven steps.
       $v = 128\lceil \len(A)/128 \rceil - \len(A)$.
 \item
 \begin{align*}
-  S = \mathsf{GHASH}_{H}\bigl(&A \mathbin{\|} 0^{v} \mathbin{\|} C \mathbin{\|} 0^{u} \\
-    &\mathbin{\|} [\len(A)]_{64} \mathbin{\|} [\len(C)]_{64}\bigr) .
+  S = \mathsf{GHASH}\_{H}\bigl(&A \mathbin{\|} 0^{v} \mathbin{\|} C \mathbin{\|} 0^{u} \\
+    &\mathbin{\|} [\len(A)]\_{64} \mathbin{\|} [\len(C)]\_{64}\bigr) .
 \end{align*}
 \item $T = \operatorname{MSB}_{t}\bigl(\operatorname{GCTR}_{K}(J_{0}, S)\bigr)$.
 \item Return $(C, T)$.
@@ -225,7 +225,7 @@ The mechanism is short enough to write out. Let two messages $P_{1}$ and
 $P_{2}$ of the same length be encrypted under the same key $K$ and the same
 IV, producing ciphertexts $C_{1}$, $C_{2}$ and tags $T_{1}$, $T_{2}$. The
 keystream depends on $K$ and $J_{0}$ alone, so it is identical in both, and \[
-C_{1} \xor C_{2} = P_{1} \xor P_{2} . \] The exclusive-OR of the two
+C\_{1} \xor C\_{2} = P\_{1} \xor P\_{2} . \] The exclusive-OR of the two
 plaintexts is public, and that much needs nothing but two messages.
 
 The tags give more. Write $E = \operatorname{CIPH}_{K}(J_{0})$ for the mask
@@ -233,8 +233,8 @@ the tag is combined with, and let the GHASH input of encryption $i$ be the
 blocks $X_{1}^{(i)}, \ldots, X_{m}^{(i)}$, so that $S_{i} =
 \mathsf{GHASH}_{H}(X_{1}^{(i)} \mathbin{\|} \cdots \mathbin{\|} X_{m}^{(i)})$
 and $T_{i} = \operatorname{MSB}_{t}(S_{i} \xor E)$. The mask cancels in the
-difference: \[ T_{1} \xor T_{2} = \operatorname{MSB}_{t}\Bigl( \sum_{j=1}^{m}
-\Delta_{j} \bullet H^{m+1-j} \Bigr) , \] where the sum is a sum in the field,
+difference: \[ T\_{1} \xor T\_{2} = \operatorname{MSB}\_{t}\Bigl( \sum\_{j=1}^{m}
+\Delta\_{j} \bullet H^{m+1-j} \Bigr) , \] where the sum is a sum in the field,
 whose addition is exclusive-OR, and $\Delta_{j} = X_{j}^{(1)} \xor
 X_{j}^{(2)}$ is the difference of the $j$-th block of the two GHASH inputs.
 Every $\Delta_{j}$ is known to the adversary, because the associated data is
@@ -244,7 +244,7 @@ only unknown in the equation is $H$.
 The adversary chooses the messages, and so chooses this equation. When the two
 associated data are identical and the messages agree in every block but the
 first, all but one of the $\Delta_{j}$ vanish and the equation reduces to \[
-\Delta_{1} \bullet H^{m} = T_{1} \xor T_{2} , \] which hands the adversary
+\Delta\_{1} \bullet H^{m} = T\_{1} \xor T\_{2} , \] which hands the adversary
 $H^{m}$. The multiplicative group of $\FF_{2^{128}}$ has odd order
 $2^{128}-1$, so the $m$-th root of a known element is unique when $\gcd(m,
 2^{128}-1) = 1$ and otherwise leaves at most $\gcd(m, 2^{128}-1)$ candidates,
@@ -264,15 +264,15 @@ no key material is needed to obtain it. The second is that the associated data
 is no longer protected. In a protocol whose design is that the four digests
 sit in the associated data, an adversary who can rewrite the associated data
 and still produce a valid tag has removed the property the construction exists
-to provide. Here the manifest is also signed with ML-DSA and the ciphertext
+to provide. Here the manifest\idx{Manifest} is also signed with ML-DSA\idx{ML-DSA} and the ciphertext
 digest sits inside that signed manifest, so a forged tag alone does not forge
-a bundle; but the AEAD's own contribution to the four-way binding is gone, and
+a bundle; but the AEAD's own contribution to the four-way binding\idx{Binding, four-way} is gone, and
 the confidentiality leak is immediate.
 
 The standard's own advice follows: change the key frequently, keep the
 invocations under a key inside the limits of Tables 1 and 2, and monitor for
-duplicate IVs. In this protocol the AEAD key is derived per bundle by HKDF
-from a fresh 32-byte context nonce and a fresh ML-KEM shared secret
+duplicate IVs. In this protocol the AEAD key is derived per bundle by HKDF\idx{HKDF}
+from a fresh 32-byte context nonce and a fresh ML-KEM\idx{ML-KEM}\idx{KEM} shared secret
 (Chapter~\ref{ch:hkdf}), so two bundles share an AEAD key only if the context
 nonce and the shared secret both repeat, which is what a restored snapshot or
 a cloned machine produces. The requirement still has to be enforced by the

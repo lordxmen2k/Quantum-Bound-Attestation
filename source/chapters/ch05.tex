@@ -13,7 +13,7 @@ fails for the same underlying reason.
 \label{sec:the-scheme}
 
 Four components must be bound together. Let $S$, $M$, $O$ and $D$ be their
-digests, and let $s$ be a salt. The proposal was to derive the encryption key
+digests, and let $s$ be a salt\idx{Salt}. The proposal was to derive the encryption key
 as
 $$K = \mathsf{KDF}\bigl(\mathrm{ss},\ \mathrm{salt}(S, M, O, D, s)\bigr),$$
 where $\mathrm{ss}$ is the shared secret from the key establishment, and then
@@ -28,9 +28,9 @@ The four digests are not secret, and the salt does not make them secret.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{../figures/fig_entropy_funnel.pdf}
+\includegraphics[width=\textwidth]{../figures/fig\_entropy\_funnel.pdf}
 \caption{The entropy funnel. A key derived deterministically from public values
-carries no more entropy than those values, however many times they are hashed
+carries no more entropy\idx{Entropy} than those values, however many times they are hashed
 and whatever salt is mixed in.}
 \label{fig:entropy-funnel}
 \end{figure}
@@ -77,7 +77,7 @@ bits of entropy no matter how $V$ is mixed in.
 The consequence for the proposed scheme is immediate. The values $S$, $M$ and
 $D$ are digests of artefacts that are published, distributed, or at minimum
 observable by the party the scheme defends against; $O$ is carried in a message
-the verifier receives. So $V$ is public, and the theorem applies with no
+the verifier\idx{Verifier} receives. So $V$ is public, and the theorem applies with no
 entropy at all.
 
 \section{Three repairs, three failures}
@@ -94,7 +94,7 @@ confidentiality whatsoever.
 
 \subsection{The salt is secret}
 
-Suppose instead that $s$ is kept secret and shared only between the attester
+Suppose instead that $s$ is kept secret and shared only between the attester\idx{Attester}
 and the verifier. Then the key is not derivable from public values, and the
 confidentiality of the ciphertext rests entirely on $s$.
 
@@ -108,10 +108,10 @@ integrity needs the shared secret, because the ciphertext must decrypt, and gets
 $s$ from the same place.
 
 This is not a flaw in the repair. It is the honest description of what the
-repair is: the salt has become the key, and the key schedule has become a
+repair is: the salt has become the key, and the key schedule\idx{Key derivation} has become a
 ceremony for deriving a key from a key. The scheme can be made to work this
 way, but it then requires a key distribution system for $s$, which is exactly
-the problem that ML-KEM was introduced to solve.
+the problem that ML-KEM\idx{ML-KEM}\idx{KEM} was introduced to solve.
 
 \subsection{The ciphertext digest is included}
 
@@ -158,7 +158,7 @@ change the answer.
 The corollary is that the four digests must go somewhere else. They are
 required to be \emph{bound} to the ciphertext, which is a property about
 relation, not about secrecy. The primitive that provides exactly that relation
-is the authenticated encryption scheme's associated data: a field that is
+is the authenticated encryption\idx{Authenticated encryption} scheme's associated data\idx{Associated data}: a field that is
 authenticated, but not encrypted, and which therefore is the correct home for
 public values that must be tied to a ciphertext.
 
@@ -167,13 +167,13 @@ public values that must be tied to a ciphertext.
 
 The corrected scheme derives the key from the shared secret and from nothing
 else:
-$$K_{\enc} = \mathsf{HKDF}\Bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\
+$$K\_{\enc} = \mathsf{HKDF\idx{HKDF}}\Bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\
   \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\ L = 32\Bigr),$$
 and places the four digests in the associated data:
-$$\AAD = \mathsf{CanonicalBytes}\bigl(\mathrm{manifest}(S, M, O, D, \ldots)\bigr).$$
+$$\AAD = \mathsf{CanonicalBytes}\bigl(\mathrm{manifest\idx{Manifest}}(S, M, O, D, \ldots)\bigr).$$
 
 The key is now a function of the shared secret, which is fresh, random and
-secret, and of a nonce, which need not be secret, and of a fixed label that
+secret, and of a nonce\idx{Nonce}, which need not be secret, and of a fixed label that
 separates this use of the derivation from any other. The four digests are a
 function of the ciphertext's context and of nothing that is secret, and they
 are authenticated by the tag.
