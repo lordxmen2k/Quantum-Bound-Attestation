@@ -120,7 +120,7 @@ another in either direction.
 \centering
 \caption{What each primitive commits to, and who can produce it.}
 \label{tab:hash-vs-sig}
-\begin{tabularx}{\textwidth}{@{}P{1.35in} P{1.25in} P{2.55in}@{}}
+\begin{tabularx}{\textwidth}{@{}P{1.15in} P{1.15in} P{2.05in}@{}}
 \toprule
  & Who can compute it & What it establishes \\
 \midrule
@@ -134,6 +134,15 @@ over the associated data\idx{Associated data} \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig\_hash\_vs\_signature.pdf}
+\caption{What a hash and a signature each establish. A digest is a commitment that
+anybody can compute; a signature is an authentication that only the holder of the
+private key can produce. Neither can stand in for the other.}
+\label{fig:hash-vs-signature}
+\end{figure}
 
 The last row of Table~\ref{tab:hash-vs-sig} is the one this book needs. An AEAD
 tag over a ciphertext and its associated data establishes a relation between two

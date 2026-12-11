@@ -14,9 +14,11 @@ The encryption key is derived from the KEM\idx{KEM} shared secret, salted by the
 context nonce\idx{Nonce}, with a fixed label, to 32 bytes:
 
 \begin{seamnote}[The key derivation\idx{Key derivation}]
-$$K\_{\enc} = \mathsf{HKDF\idx{HKDF}}\text{-}\mathsf{SHA384}\Bigl(\mathrm{salt\idx{Salt}} = n,\;
-  \mathrm{ikm} = \mathrm{ss},\; \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\;
-  L = 32\Bigr)$$
+$$\begin{aligned}
+K_{\enc} = &\mathsf{HKDF\idx{HKDF}}\text{-}\mathsf{SHA384}\bigl(\mathrm{salt\idx{Salt}} = n,\\
+  &\quad \mathrm{ikm} = \mathrm{ss},\; \mathrm{info} = \text{QBAP-v1|enc},\\
+  &\quad L = 32\bigr)
+\end{aligned}$$
 where $n$ is the 32-byte context nonce and $\mathrm{ss}$ is the 32-byte shared
 secret from ML-KEM\idx{ML-KEM}-768.
 \end{seamnote}
@@ -53,7 +55,7 @@ is for. Every other value in the bundle is public, and no public value can
 contribute to the key's secrecy without being a secret itself.
 
 \section{Why the nonce is the salt}
-\label{sec:salt}
+\label{sec:salt-derivation}
 
 The salt is the context nonce. This is a choice with three consequences, and it
 is worth stating them separately because they pull in different directions.
@@ -83,7 +85,7 @@ nonce is drawn from the cryptographic random source rather than from a clock.
 \section{Why the info label is there}
 \label{sec:info}
 
-The info string is the fixed label \code{QBAP-v1\textbar{}enc}. Its job is
+The info string is the fixed label \code{QBAP-v1|enc}. Its job is
 domain separation: it ensures that the derived key is not the same as a key
 derived by any other use of the same shared secret and the same salt.
 

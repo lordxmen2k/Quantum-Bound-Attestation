@@ -167,8 +167,10 @@ public values that must be tied to a ciphertext.
 
 The corrected scheme derives the key from the shared secret and from nothing
 else:
-$$K\_{\enc} = \mathsf{HKDF\idx{HKDF}}\Bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\
-  \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\ L = 32\Bigr),$$
+$$\begin{aligned}
+K_{\enc} = &\mathsf{HKDF\idx{HKDF}}\bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\\
+  &\qquad \mathrm{info} = \text{QBAP-v1|enc},\ L = 32\bigr),
+\end{aligned}$$
 and places the four digests in the associated data:
 $$\AAD = \mathsf{CanonicalBytes}\bigl(\mathrm{manifest\idx{Manifest}}(S, M, O, D, \ldots)\bigr).$$
 

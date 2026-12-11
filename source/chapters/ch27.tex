@@ -63,9 +63,10 @@ together, and not over the ciphertext alone: with $A$ the associated data,
 $C$ the ciphertext, $\ell_A$ and $\ell_C$ the 64-bit encodings of their
 lengths, and $u$ and $v$ the padding that brings each of them to a block
 boundary, Section 6.5 computes
-$$S = \operatorname{GHASH\idx{GHASH}}\_H\bigl(A \,\|\, 0^{v} \,\|\, C \,\|\, 0^{u} \,\|\, \ell\_A \,\|\, \ell\_C\bigr),
-\qquad
-T = \operatorname{MSB}\_t\bigl(\operatorname{GCTR}\_K(J\_0, S)\bigr).$$
+$$\begin{aligned}
+S &= \operatorname{GHASH\idx{GHASH}}\_H\bigl(A \,\|\, 0^{v} \,\|\, C \,\|\, 0^{u} \,\|\, \ell\_A \,\|\, \ell\_C\bigr),\\
+T &= \operatorname{MSB}\_t\bigl(\operatorname{GCTR}\_K(J\_0, S)\bigr).
+\end{aligned}$$
 Changing the associated data changes $S$, changes the tag, and makes the
 open fail at the tag comparison.
 

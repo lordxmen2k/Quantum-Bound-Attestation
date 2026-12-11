@@ -54,7 +54,10 @@ for another without invalidating the bundle.
 \label{sec:why-the-context-nonce-is-random}
 
 The key derivation takes the context nonce as its salt:
-$$K\_{\enc} = \mathsf{HKDF\idx{HKDF}}\text{-}\mathsf{SHA384}\bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\ \mathrm{info} = \text{QBAP-v1}\textbar\text{enc},\ L = 32\bigr).$$
+$$\begin{aligned}
+K_{\enc} = &\mathsf{HKDF\idx{HKDF}}\text{-}\mathsf{SHA384}\bigl(\mathrm{salt} = n,\ \mathrm{ikm} = \mathrm{ss},\\
+  &\qquad \mathrm{info} = \text{QBAP-v1|enc},\ L = 32\bigr).
+\end{aligned}$$
 The consequence is that two bundles with the same context nonce derive the
 same encryption key, provided they share the KEM shared secret, which two
 bundles for the same recipient do. The context nonce is therefore not a

@@ -233,10 +233,12 @@ units of the raw property name, escapes strings by the rules of Section 3.2.2.2,
 emits UTF-8, so the canonical bytes it produces are the canonical bytes the standard
 describes.
 
-The same canonical bytes are then used twice over: the ML-DSA\idx{ML-DSA} signature covers
+The canonical bytes are then used twice over: the ML-DSA\idx{ML-DSA} signature covers
 \code{canonical\_json(manifest)}, and the associated data of the AEAD is the canonical
-serialisation of the same manifest. Signer and verifier cannot disagree about what
-was signed, because neither of them is allowed to have an opinion.
+serialisation of the same manifest with the ciphertext digest field removed, which is
+how the sealing side and the opening side agree on the associated data. Signer and
+verifier cannot disagree about what was signed, because neither of them is allowed to
+have an opinion.
 
 The honest limit on this claim is worth stating as well. The reference implementation
 is written in interpreted Python so that it can be read against the standard line by

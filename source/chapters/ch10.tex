@@ -33,6 +33,15 @@ HKDF-Expand(PRK, info, L) -> OKM
   OKM = first L octets of T
 \end{codeblock}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_hkdf_extract_expand.pdf}
+\caption{The two steps of HKDF: Extract compresses the input keying material with the
+salt, and Expand stretches the pseudorandom key into as much output as is asked for,
+with the context string mixed in.}
+\label{fig:hkdf-extract-expand}
+\end{figure}
+
 Here \code{Hash} is the underlying hash function, \code{HashLen} is the length of its
 output in octets, and \code{IKM} is the input keying material. RFC 5869, Section 2.1
 draws attention to one detail that implementations get wrong: in the extract step,

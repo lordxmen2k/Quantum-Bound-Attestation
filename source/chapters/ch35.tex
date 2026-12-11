@@ -1,6 +1,7 @@
 % =====================================================================
 %  Chapter 35
 % =====================================================================
+\part{Implementation}
 \chapter{The Reference Implementation}
 \label{ch:architecture}
 
@@ -126,9 +127,10 @@ deployment would keep.
 \label{sec:aead}
 
 The encryption key is derived once, in one place:
-$$K\_{\enc} = \mathsf{HKDF\text{-}SHA384}\bigl(\mathrm{salt} = n,\
-\mathrm{ikm} = \mathrm{ss},\ \mathrm{info} = \text{QBAP-v1|enc},\
-L = 32\bigr),$$
+$$\begin{aligned}
+K_{\enc} = &\mathsf{HKDF\text{-}SHA384}\bigl(\mathrm{salt} = n,\
+\mathrm{ikm} = \mathrm{ss},\ \mathrm{info} = \text{QBAP-v1|enc},\ L = 32\bigr),
+\end{aligned}$$
 where \code{n} is the 32-byte context nonce carried in the manifest and
 \code{ss} is the ML-KEM shared secret. Three details are worth stating
 plainly, because each is a decision the code makes and the standard does

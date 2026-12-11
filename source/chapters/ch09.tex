@@ -46,7 +46,7 @@ into an authenticated one, and the associated data is what lets that tag
 authenticate something that was never encrypted. That is why the four digests
 of this protocol belong there.
 
-\section{The field \texorpdfstring{$\FF_{2^{128}}$}{GF(2^128)}}
+\section{The field \texorpdfstring{$\FF_{2^{128}}$}{GF(2\textasciicircum128)}}
 
 Blocks are elements of the binary Galois field with $2^{128}$ elements, and SP
 800-38D, Section 6.3 fixes the field once and for all. Let $R$ be the bit
@@ -56,8 +56,8 @@ x_{127}$ is the polynomial $x_{0} + x_{1}u + \cdots + x_{127}u^{127}$, so the
 leftmost bit is the constant term. Under that reading $R$ is the polynomial
 $u^{7} + u^{2} + u + 1$, and the reduction modulus corresponds to $R
 \mathbin{\|} 1$, namely \[ u^{128} + u^{7} + u^{2} + u + 1 . \] The GCM
-designers fixed this polynomial in 2005 and every standard since has carried
-it unchanged.
+specification is dated May 31, 2005 in the bibliography of SP 800-38D, and every
+standard since has carried this polynomial unchanged.
 
 The product of two blocks, written $X \bullet Y$, is defined by Algorithm 1 of
 SP 800-38D. With $Z_{0} = 0^{128}$ and $V_{0} = Y$, for $i = 0$ to $127$ set
@@ -240,6 +240,15 @@ X_{j}^{(2)}$ is the difference of the $j$-th block of the two GHASH inputs.
 Every $\Delta_{j}$ is known to the adversary, because the associated data is
 public and the ciphertext difference was recovered in the first place; the
 only unknown in the equation is $H$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig_gcm_nonce_reuse.pdf}
+\caption{Two GCM encryptions under the same key and nonce: the XOR of the ciphertexts is
+the XOR of the plaintexts, and the difference of the tags solves for the GHASH
+subkey.}
+\label{fig:gcm-nonce-reuse}
+\end{figure}
 
 The adversary chooses the messages, and so chooses this equation. When the two
 associated data are identical and the messages agree in every block but the
